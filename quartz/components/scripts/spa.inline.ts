@@ -1,4 +1,5 @@
 import micromorph from "micromorph"
+import "./sidebar-state"
 import { FullSlug, RelativeURL, getFullSlug, normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
 

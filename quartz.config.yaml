@@ -53,6 +53,11 @@ plugins:
     options:
       title: Дисциплины
       rootFolder: Материал
+  - source: "@quartz-community/table-of-contents"
+    options:
+      collapseByDefault: true
+  - source: "@quartz-community/backlinks"
+    enabled: false
   - source: "@quartz-community/obsidian-flavored-markdown"
     options:
       mermaid: true

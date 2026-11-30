@@ -87,6 +87,43 @@ article {
   overflow-wrap: anywhere;
 }
 
+// Academic callout colors from the Obsidian snippet. Quartz uses CSS masks for icons.
+.callout:is(
+  [data-callout="theorem"],
+  [data-callout="proof"],
+  [data-callout="definition"],
+  [data-callout="remark"],
+  [data-callout="comment"]
+) {
+  --border: color-mix(in srgb, var(--color) 27%, transparent);
+  --bg: color-mix(in srgb, var(--color) 6%, transparent);
+}
+
+.callout[data-callout="theorem"] {
+  --color: #d65656;
+  --callout-icon: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M18 7V4H6l6 8-6 8h12v-3"/%3E%3C/svg%3E');
+}
+
+.callout[data-callout="proof"] {
+  --color: #40a060;
+  --callout-icon: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 19h9M16 4l4 4L9 19l-5 1 1-5z"/%3E%3C/svg%3E');
+}
+
+.callout[data-callout="definition"] {
+  --color: #427de6;
+  --callout-icon: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 7v14M12 7C9 4 5 3 2 4v15c3-1 7 0 10 2 3-2 7-3 10-2V4c-3-1-7 0-10 3Z"/%3E%3C/svg%3E');
+}
+
+.callout[data-callout="remark"] {
+  --color: #80808c;
+  --callout-icon: var(--callout-icon-info);
+}
+
+.callout[data-callout="comment"] {
+  --color: #e1a028;
+  --callout-icon: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M9 18h6M10 22h4M9 15c0-1-.5-2-1.5-3a6 6 0 1 1 9 0c-1 1-1.5 2-1.5 3"/%3E%3C/svg%3E');
+}
+
 body[data-slug="index"] article {
   h2 {
     padding-top: 1.05rem;

@@ -3,31 +3,42 @@ import { normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
 
 const p = new DOMParser()
-let activeAnchor: HTMLAnchorElement | null = null
+const previewDelayMs = 850
+type Hover = { link: HTMLAnchorElement; clientX: number; clientY: number }
+let activeHover: Hover | null = null
+let hoverTimer: number | undefined
 
-async function mouseEnterHandler(
+function mouseEnterHandler(
   this: HTMLAnchorElement,
   { clientX, clientY }: { clientX: number; clientY: number },
 ) {
-  const link = (activeAnchor = this)
-  if (link.dataset.noPopover === "true") {
-    return
-  }
+  clearActivePopover()
+  if (this.dataset.noPopover === "true") return
 
+  const hover = (activeHover = { link: this, clientX, clientY })
+  hoverTimer = window.setTimeout(() => {
+    hoverTimer = undefined
+    void loadPopover(hover)
+  }, previewDelayMs)
+}
+
+async function loadPopover(hover: Hover) {
+  const { link, clientX, clientY } = hover
   async function setPosition(popoverElement: HTMLElement) {
     const { x, y } = await computePosition(link, popoverElement, {
       strategy: "fixed",
       middleware: [inline({ x: clientX, y: clientY }), shift(), flip()],
     })
+    if (activeHover !== hover) return
     Object.assign(popoverElement.style, {
       transform: `translate(${x.toFixed()}px, ${y.toFixed()}px)`,
     })
   }
 
   function showPopover(popoverElement: HTMLElement) {
-    clearActivePopover()
+    if (activeHover !== hover) return
     popoverElement.classList.add("active-popover")
-    setPosition(popoverElement as HTMLElement)
+    void setPosition(popoverElement)
 
     if (hash !== "") {
       const inner = popoverElement.querySelector(".popover-inner") as HTMLElement | null
@@ -51,8 +62,8 @@ async function mouseEnterHandler(
   const prevPopoverElement = document.getElementById(popoverId)
 
   // dont refetch if there's already a popover
-  if (!!document.getElementById(popoverId)) {
-    showPopover(prevPopoverElement as HTMLElement)
+  if (prevPopoverElement) {
+    showPopover(prevPopoverElement)
     return
   }
 
@@ -113,21 +124,17 @@ async function mouseEnterHandler(
       elts.forEach((elt) => popoverInner.appendChild(elt))
   }
 
-  if (!!document.getElementById(popoverId)) {
-    return
-  }
+  if (activeHover !== hover || document.getElementById(popoverId)) return
 
   document.body.appendChild(popoverElement)
-  if (activeAnchor !== this) {
-    return
-  }
-
   showPopover(popoverElement)
 }
 
 function clearActivePopover() {
-  activeAnchor = null
-  const allPopoverElements = document.querySelectorAll(".popover")
+  window.clearTimeout(hoverTimer)
+  hoverTimer = undefined
+  activeHover = null
+  const allPopoverElements = document.querySelectorAll(".popover.active-popover")
   allPopoverElements.forEach((popoverElement) => popoverElement.classList.remove("active-popover"))
 }
 
@@ -145,8 +152,9 @@ function setupPopovers() {
 
 document.addEventListener("nav", setupPopovers)
 document.addEventListener("render", setupPopovers)
+document.addEventListener("prenav", clearActivePopover)
+window.addEventListener("pagehide", clearActivePopover)
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return
-  activeAnchor = null
   document.querySelectorAll(".popover").forEach((popover) => popover.remove())
 })
