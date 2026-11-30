@@ -1,0 +1,71 @@
+extends: default
+configuration:
+  pageTitle: База ВШЭ — Физика
+  pageTitleSuffix: " · База ВШЭ — Физика"
+  locale: ru-RU
+  baseUrl: null
+  analytics: null
+  fonts:
+    fontOrigin: local
+  theme:
+    cdnCaching: false
+    fontOrigin: local
+    typography:
+      header: system-ui
+      body: system-ui
+      code: ui-monospace
+    colors:
+      lightMode:
+        light: "#fbfcfd"
+        lightgray: "#dbe3eb"
+        gray: "#536476"
+        darkgray: "#263443"
+        dark: "#152638"
+        secondary: "#245b85"
+        tertiary: "#1c6a65"
+        highlight: "#245b851a"
+        textHighlight: "#f9dc8799"
+      darkMode:
+        light: "#151c26"
+        lightgray: "#334457"
+        gray: "#a5b5c7"
+        darkgray: "#d5dfeb"
+        dark: "#edf2f8"
+        secondary: "#a1ceff"
+        tertiary: "#95d6cd"
+        highlight: "#a1ceff23"
+        textHighlight: "#8c682a99"
+  links:
+    markdownLinkResolution: shortest
+    disableBrokenWikilinks: true
+    lazyLoad: true
+    externalLinkIcon: false
+plugins:
+  - source: "@quartz-community/created-modified-date"
+    options:
+      priority: [frontmatter, filesystem]
+  - source: "@quartz-community/cname"
+    enabled: false
+  - source: "@quartz-community/breadcrumbs"
+    options:
+      rootName: Главная
+  - source: "@quartz-community/explorer"
+    options:
+      title: Дисциплины
+      rootFolder: Материал
+  - source: "@quartz-community/obsidian-flavored-markdown"
+    options:
+      mermaid: true
+  - source: "@quartz-community/content-meta"
+    enabled: false
+  - source: "@quartz-community/note-properties"
+    enabled: false
+  - source: "@quartz-community/graph"
+    enabled: false
+  - source: "@quartz-community/og-image"
+    enabled: false
+  - source: "@quartz-community/reader-mode"
+    enabled: false
+  - source: "@quartz-community/footer"
+    options:
+      links: null

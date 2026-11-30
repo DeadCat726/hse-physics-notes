@@ -1,0 +1,110 @@
+@use "./variables.scss" as *;
+
+.page {
+  max-width: 90rem;
+}
+
+.page > #quartz-body {
+  @media all and ($desktop) {
+    grid-template-columns: 16rem minmax(0, 52rem) 14rem;
+    justify-content: center;
+  }
+
+  @media all and ($tablet) {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  > .sidebar {
+    padding-inline: 1.25rem;
+  }
+
+  > .sidebar.left {
+    padding-inline-start: 1.5rem;
+
+    @media all and ($mobile) {
+      padding: 1rem 0 0.75rem;
+      border-bottom: 1px solid var(--lightgray);
+    }
+  }
+}
+
+.page-title {
+  font-size: 1.2rem;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+
+article {
+  line-height: 1.62;
+  font-size: 1.05rem;
+  min-width: 0;
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.24;
+    text-wrap: pretty;
+  }
+
+  a.internal {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--secondary) 42%, transparent);
+    text-underline-offset: 0.18em;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+  }
+
+  :is(img[src$=".svg"], object[type="image/svg+xml"]) {
+    background: #fff;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .math-block,
+  .katex-display {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .katex-display > .katex {
+    min-width: max-content;
+    padding-inline: 0.2rem;
+  }
+}
+
+.article-title {
+  font-size: clamp(1.75rem, 4vw, 2.65rem);
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+
+body[data-slug="index"] article {
+  h2 {
+    padding-top: 1.05rem;
+    border-top: 1px solid var(--lightgray);
+    margin-top: 2.35rem;
+  }
+
+  h3 {
+    font-size: 1rem;
+    margin: 0.85rem 0 0.35rem;
+    color: var(--gray);
+  }
+
+  hr {
+    display: none;
+  }
+
+  .callout {
+    margin-block: 1.35rem;
+  }
+}

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Газ в сосуде</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --font-size-base: 1rem;
+    --foreground: CanvasText;
+    --muted: color-mix(in srgb, Canvas 96%, CanvasText);
+    --muted-foreground: color-mix(in srgb, CanvasText 48%, Canvas);
+    --viz-series-1: light-dark(#126b58, #75d1ba);
+  }
+  body { font: 1rem/1.45 system-ui, sans-serif; }
+  main { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  h2 { margin: 0; font-weight: 500; }
+  .viz-controls { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
+  .viz-controls > div { flex: 1 1 14rem; min-width: 0; }
+  .form-range { box-sizing: border-box; width: 100%; margin: 0; accent-color: var(--viz-series-1); }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+<section id="statfiz-gas-in-a-box" aria-labelledby="statfiz-gas-title">
+  <h2 id="statfiz-gas-title">Газ в сосуде</h2>
+  <svg class="gas-vessel" viewBox="0 0 720 330" role="img" aria-labelledby="statfiz-gas-picture">
+    <title id="statfiz-gas-picture">Молекулы движутся в прямоугольном сосуде и упруго отражаются от стенок.</title>
+    <rect class="gas-wall" x="1" y="1" width="718" height="328"></rect>
+    <g class="gas-particles"></g>
+  </svg>
+  <div class="viz-controls">
+    <div class="form-label">
+      <div class="gas-control-label">
+        <label for="statfiz-gas-temperature">Температура</label>
+        <output class="tabular-nums" for="statfiz-gas-temperature">300 К</output>
+      </div>
+      <input class="form-range" id="statfiz-gas-temperature" type="range" min="50" max="1200" step="10" value="300" aria-valuetext="300 К">
+    </div>
+    <div class="form-label">
+      <div class="gas-control-label">
+        <label for="statfiz-gas-count">Число молекул</label>
+        <output class="tabular-nums" for="statfiz-gas-count">60</output>
+      </div>
+      <input class="form-range" id="statfiz-gas-count" type="range" min="5" max="180" value="60">
+    </div>
+  </div>
+</section>
+
+<style>
+  #statfiz-gas-in-a-box {
+    display: grid;
+    gap: var(--font-size-base, 1rem);
+    color: var(--foreground, CanvasText);
+  }
+  #statfiz-gas-in-a-box .gas-vessel {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  #statfiz-gas-in-a-box .gas-wall {
+    fill: var(--muted, Canvas);
+    stroke: var(--muted-foreground, CanvasText);
+    stroke-width: 1.25;
+    vector-effect: non-scaling-stroke;
+  }
+  #statfiz-gas-in-a-box .gas-particles {
+    fill: var(--viz-series-1, var(--foreground, CanvasText));
+  }
+  #statfiz-gas-in-a-box .gas-control-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75em;
+    margin-bottom: 0.35em;
+  }
+  #statfiz-gas-in-a-box .gas-control-label output {
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById("statfiz-gas-in-a-box");
+  const temperature = root.querySelector("#statfiz-gas-temperature");
+  const count = root.querySelector("#statfiz-gas-count");
+  const temperatureValue = root.querySelector('output[for="statfiz-gas-temperature"]');
+  const countValue = root.querySelector('output[for="statfiz-gas-count"]');
+  const field = root.querySelector(".gas-particles");
+  const particles = [];
+  const radius = 3.6;
+  const low = 2 + radius;
+  const right = 718 - radius;
+  const bottom = 328 - radius;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let speedScale = 1;
+  let previousTime;
+
+  function addParticle() {
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    const angle = 2 * Math.PI * Math.random();
+    const speed = 85 * Math.sqrt(-2 * Math.log(1 - Math.random()));
+    const particle = {
+      circle,
+      x: low + Math.random() * (right - low),
+      y: low + Math.random() * (bottom - low),
+      vx: speed * Math.cos(angle),
+      vy: speed * Math.sin(angle),
+    };
+    circle.setAttribute("r", radius);
+    field.append(circle);
+    particles.push(particle);
+    position(particle);
+  }
+
+  function position(particle) {
+    particle.circle.setAttribute("cx", particle.x.toFixed(2));
+    particle.circle.setAttribute("cy", particle.y.toFixed(2));
+  }
+
+  function updateControls() {
+    const kelvin = temperature.valueAsNumber;
+    const total = count.valueAsNumber;
+    speedScale = Math.sqrt(kelvin / 300);
+    temperatureValue.value = kelvin + " К";
+    temperature.setAttribute("aria-valuetext", temperatureValue.value);
+    countValue.value = total;
+    while (particles.length < total) addParticle();
+    while (particles.length > total) particles.pop().circle.remove();
+  }
+
+  function frame(time) {
+    const elapsed = Math.min((time - (previousTime ?? time)) / 1000, 0.05);
+    const step = elapsed * speedScale * (reducedMotion.matches ? 0.25 : 1);
+    previousTime = time;
+    for (const particle of particles) {
+      particle.x += particle.vx * step;
+      particle.y += particle.vy * step;
+      if (particle.x < low || particle.x > right) {
+        const wall = particle.x < low ? low : right;
+        particle.x = 2 * wall - particle.x;
+        particle.vx = -particle.vx;
+      }
+      if (particle.y < low || particle.y > bottom) {
+        const wall = particle.y < low ? low : bottom;
+        particle.y = 2 * wall - particle.y;
+        particle.vy = -particle.vy;
+      }
+      position(particle);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function restore(state) {
+    const settings = state?.modelContent;
+    if (!settings) return;
+    if (Number.isFinite(settings.temperature)) temperature.value = settings.temperature;
+    if (Number.isFinite(settings.count)) count.value = settings.count;
+    updateControls();
+  }
+
+  function remember() {
+    window.openai?.setWidgetState?.({
+      modelContent: { temperature: temperature.valueAsNumber, count: count.valueAsNumber },
+    })?.catch(() => {});
+  }
+
+  for (const input of [temperature, count]) {
+    input.addEventListener("input", updateControls);
+    input.addEventListener("change", remember);
+  }
+  window.addEventListener("openai:set_globals", (event) => restore(event.detail?.globals?.widgetState));
+  updateControls();
+  restore(window.openai?.widgetState);
+  requestAnimationFrame(frame);
+})();
+</script>
+</main>
+</body>
+</html>
