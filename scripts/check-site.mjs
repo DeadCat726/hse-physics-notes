@@ -41,6 +41,15 @@ await readOutput()
 for (const filename of files) {
   if (!filename.endsWith(".html") || filename === "404.html") continue
   const source = await readFile(path.join(output, filename), "utf8")
+  // Check before parsing: HTML parsers silently close a paragraph at a nested div.
+  let paragraph = false
+  for (const [tag] of source.matchAll(
+    /<p\b[^>]*>|<\/p>|<div\b[^>]*\bclass="[^"]*\bmath-block\b[^"]*"/g,
+  )) {
+    if (tag === "</p>") paragraph = false
+    else if (tag.startsWith("<p")) paragraph = true
+    else if (paragraph) problems.add("Блочная формула внутри абзаца: " + filename)
+  }
   const ids = new Set()
   const refs = []
   let isQuartz = false

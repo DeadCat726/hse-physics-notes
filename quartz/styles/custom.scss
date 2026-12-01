@@ -145,3 +145,65 @@ body[data-slug="index"] article {
     margin-block: 1.35rem;
   }
 }
+
+:root {
+  --current-note: #145545;
+  --current-note-bg: #dceee7;
+  --sidebar-rule: #d4dee8;
+}
+
+:root[saved-theme="dark"] {
+  --current-note: #b6ecda;
+  --current-note-bg: #243f39;
+  --sidebar-rule: #3a4b60;
+}
+
+.explorer li.nav-file + li.nav-file,
+.toc .toc-content > li + li {
+  border-top: 1px solid var(--sidebar-rule);
+}
+
+.explorer li.nav-file > a.nav-file-title,
+.toc .toc-content > li > a {
+  display: block;
+  padding-block: 0.3rem;
+}
+
+.explorer li.nav-file > a.nav-file-title:is(.active, .is-active) {
+  color: var(--current-note);
+  background: var(--current-note-bg);
+  box-shadow: inset 3px 0 var(--current-note);
+  border-radius: 0.2rem;
+  padding-inline-start: 0.45rem;
+}
+
+.study-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  margin-bottom: 0.75rem;
+
+  > * + *::before {
+    content: "›";
+    margin-inline-end: 0.4rem;
+    color: var(--gray);
+  }
+}
+
+.ticket-progress {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0.15rem 0.25rem 0.15rem 0.6rem;
+
+  select {
+    max-width: 100%;
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 0.15rem 0.25rem;
+    color: var(--darkgray);
+    background-color: var(--light);
+    border: 1px solid var(--gray);
+    border-radius: 0.3rem;
+  }
+}

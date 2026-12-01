@@ -47,12 +47,9 @@ plugins:
   - source: "@quartz-community/cname"
     enabled: false
   - source: "@quartz-community/breadcrumbs"
-    options:
-      rootName: Главная
+    enabled: false
   - source: "@quartz-community/explorer"
-    options:
-      title: Дисциплины
-      rootFolder: Материал
+    enabled: false
   - source: "@quartz-community/table-of-contents"
     options:
       collapseByDefault: true

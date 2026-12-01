@@ -1,5 +1,6 @@
 import micromorph from "micromorph"
 import "./sidebar-state"
+import "./ticket-progress"
 import { FullSlug, RelativeURL, getFullSlug, normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
 

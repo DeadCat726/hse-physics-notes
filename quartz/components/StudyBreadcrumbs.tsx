@@ -1,0 +1,55 @@
+import type { QuartzComponent } from "./types"
+import { type FullSlug, resolveRelative, slugifyFilePath } from "../util/path"
+import { studyCatalog } from "../plugins/study-catalog"
+
+const catalogs = new WeakMap<object, ReturnType<typeof studyCatalog>>()
+
+export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) => {
+  const current = fileData.slug
+  if (!current || current === "index" || current === "404") return null
+  let catalog = catalogs.get(allFiles)
+  if (!catalog) {
+    catalog = studyCatalog(allFiles)
+    catalogs.set(allFiles, catalog)
+  }
+
+  const source = fileData.relativePath ? slugifyFilePath(fileData.relativePath) : current
+  const parts = source.split("/")
+  const folder = parts.slice(0, -1)
+  const names = fileData.relativePath?.split("/") ?? parts
+  const seen = new Set<string>()
+  const crumbs: { title: string; href: string }[] = []
+  const add = (title: string, slug: string, anchor?: string) => {
+    const key = slug + (anchor ? "#" + anchor : "")
+    if (seen.has(key) || (slug === current && !anchor) || !ctx.allSlugs.includes(slug as FullSlug))
+      return
+    seen.add(key)
+    crumbs.push({
+      title,
+      href: resolveRelative(current, slug as FullSlug) + (anchor ? "#" + anchor : ""),
+    })
+  }
+
+  add("Главная", "index")
+  if (parts[0] === "материал") {
+    const courseSection = catalog.courseSections.get(parts.slice(0, 2).join("/"))
+    if (courseSection) add(names[1], "index", courseSection)
+  }
+  for (let i = 0; i < folder.length; i++) {
+    const section = folder.slice(0, i + 1).join("/")
+    const editorialHub = catalog.routes.get(section)
+    const hub = editorialHub ?? catalog.notes.get(section + "/index")
+    if (hub?.slug) add(names[i], hub.slug)
+  }
+
+  return (
+    <nav class="study-breadcrumbs" aria-label="Навигация по конспектам">
+      {crumbs.map(({ title, href }) => (
+        <a key={href} href={href}>
+          {title}
+        </a>
+      ))}
+      <span aria-current="page">{fileData.frontmatter?.title}</span>
+    </nav>
+  )
+}
