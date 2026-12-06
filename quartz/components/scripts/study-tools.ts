@@ -299,9 +299,13 @@ function openTrainer(course: string, pageSlug: string, startWith: "page" | "cour
         meta.append(el("span", "fc-muted", `${done + 1} / ${total}`))
         const front = el("div", "fc-front")
         front.innerHTML = withRoot(card.front)
+        // A small papyrus: the front is the rolled-up scroll, the definition unrolls below it.
+        const papyrus = el("div", "fc-papyrus")
+        const unroll = el("div", "fc-unroll")
         const back = el("div", "fc-back")
-        back.hidden = true
         back.innerHTML = withRoot(card.back)
+        unroll.setAttribute("aria-hidden", "true")
+        let open = false
         const link = el("a", "fc-source", "Открыть в конспекте ↗")
         link.href =
           rootPath() + card.page.slug + (card.anchor ? "#" + encodeURIComponent(card.anchor) : "")
@@ -309,7 +313,7 @@ function openTrainer(course: string, pageSlug: string, startWith: "page" | "cour
         back.append(link)
 
         const actions = el("div", "fc-actions")
-        const flip = el("button", "fc-primary", "Показать определение")
+        const flip = el("button", "fc-flip", "Показать определение")
         flip.type = "button"
         const no = el("button", "fc-no", "Не помню")
         const yes = el("button", "fc-yes", "Помню")
@@ -318,7 +322,9 @@ function openTrainer(course: string, pageSlug: string, startWith: "page" | "cour
         actions.append(flip, no, yes)
 
         const reveal = () => {
-          back.hidden = false
+          open = true
+          papyrus.classList.add("is-open")
+          unroll.removeAttribute("aria-hidden")
           flip.hidden = true
           no.hidden = yes.hidden = false
           yes.focus()
@@ -345,14 +351,16 @@ function openTrainer(course: string, pageSlug: string, startWith: "page" | "cour
         yes.addEventListener("click", () => answer(true))
         setKeys((e) => {
           if (e.key === " " || e.key === "Enter") {
-            if (!back.hidden) return
+            if (open) return
             e.preventDefault()
             reveal()
-          } else if (!back.hidden && e.key === "1") answer(false)
-          else if (!back.hidden && e.key === "2") answer(true)
+          } else if (open && e.key === "1") answer(false)
+          else if (open && e.key === "2") answer(true)
         })
 
-        view.append(meta, front, back, actions)
+        unroll.append(back)
+        papyrus.append(front, unroll)
+        view.append(meta, papyrus, actions)
         dialog.replaceChildren(header(`Карточки · ${scope.label}`), view)
         flip.focus()
       }

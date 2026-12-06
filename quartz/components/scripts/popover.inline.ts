@@ -3,7 +3,7 @@ import { normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
 
 const p = new DOMParser()
-const previewDelayMs = 850
+const previewDelayMs = 1200
 type Hover = { link: HTMLAnchorElement; clientX: number; clientY: number }
 let activeHover: Hover | null = null
 let hoverTimer: number | undefined

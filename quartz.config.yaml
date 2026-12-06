@@ -53,9 +53,14 @@ plugins:
     enabled: false
   - source: "@quartz-community/explorer"
     enabled: false
+  # Оглавление страницы — в левой колонке, раскрытой шторкой. «Дисциплины» остались только
+  # на телефоне (меню-гамбургер), см. quartz.ts.
   - source: "@quartz-community/table-of-contents"
     options:
-      collapseByDefault: true
+      collapseByDefault: false
+    layout:
+      position: left
+      priority: 60
   - source: "@quartz-community/backlinks"
     enabled: false
   - source: "@quartz-community/obsidian-flavored-markdown"
