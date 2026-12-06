@@ -69,7 +69,8 @@ function repairMathParagraphs(tree: Root) {
 
 function markTicketLists(tree: Root, file: VFile) {
   const page = file.data.slug
-  if (!page?.startsWith("материал/") || page.includes("/билеты/")) return
+  const ticketFolder = /\/билеты(?:-\d+-семестр)?\//
+  if (!page?.startsWith("материал/") || ticketFolder.test(page)) return
   const folder = page.slice(0, page.lastIndexOf("/"))
   const rows = new Map<string, number>()
   const marked = new Set<Element>()
@@ -85,7 +86,8 @@ function markTicketLists(tree: Root, file: VFile) {
       return
     const name = slug.slice(slug.lastIndexOf("/") + 1)
     const explicit = /^(?:(?:ам-)?билет-)?(\d+)(?:[.-]|$)/.exec(name)
-    const inTicketFolder = slug.startsWith(folder + "/билеты/")
+    const inTicketFolder =
+      slug.startsWith(folder + "/") && slug.slice(folder.length).search(ticketFolder) === 0
     const physicsTicket =
       page.endsWith("/0.-3-модуль-физика") &&
       slug.slice(0, slug.lastIndexOf("/")) === folder &&
