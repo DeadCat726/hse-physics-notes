@@ -1459,3 +1459,614 @@ article .study-tiles {
     box-shadow: 0 0 0 #b99d70;
   }
 }
+
+// ===================== Правки 5 =====================
+
+:root:root {
+  --stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M7 1h50l6 6v50l-6 6H7l-6-6V7z' fill='%237a5f45'/%3E%3Cpath d='M7 1h50l6 6v45l-6 6H7l-6-6V7z' fill='%23a08468'/%3E%3Cpath d='M10.5 6h43l4.5 4.5v36l-4.5 4.5h-43L6 46.5v-36z' fill='%23e8dabf'/%3E%3Cpath d='M8 2.6h48' stroke='rgba%28255,255,255,.5%29' stroke-width='1.3' stroke-linecap='round'/%3E%3Ccircle cx='9.6' cy='9.4' r='1' fill='%2386694d'/%3E%3Ccircle cx='54.5' cy='53.5' r='.9' fill='%2386694d'/%3E%3Cpath d='M55.5 2.4l1.5 2.4M3.2 54l2-1.1' stroke='%2386694d' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --chip-face: #ece0c8;
+  --chip-rim: #b59b78;
+  --home-dust: #dcc6a2;
+  --home-mote: #b8976c;
+  --home-cut: #6e4e31;
+  --home-cut-light: rgba(255, 255, 255, 0.55);
+  --ochre: #a2582f;
+}
+
+:root[saved-theme="dark"] {
+  --stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M7 1h50l6 6v50l-6 6H7l-6-6V7z' fill='%2316110d'/%3E%3Cpath d='M7 1h50l6 6v45l-6 6H7l-6-6V7z' fill='%233b2f24'/%3E%3Cpath d='M10.5 6h43l4.5 4.5v36l-4.5 4.5h-43L6 46.5v-36z' fill='%234e4034'/%3E%3Cpath d='M8 2.6h48' stroke='rgba%28255,255,255,.14%29' stroke-width='1.3' stroke-linecap='round'/%3E%3Ccircle cx='9.6' cy='9.4' r='1' fill='%232a2119'/%3E%3Ccircle cx='54.5' cy='53.5' r='.9' fill='%232a2119'/%3E%3Cpath d='M55.5 2.4l1.5 2.4M3.2 54l2-1.1' stroke='%232a2119' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --chip-face: #463a2f;
+  --chip-rim: #6b5946;
+  --home-dust: #2c241c;
+  --home-mote: #8a7154;
+  --home-cut: #c9a777;
+  --home-cut-light: rgba(0, 0, 0, 0.55);
+  --ochre: #d08a5c;
+}
+
+// ---------- tablets: same look at any height, text inside the face ----------
+
+article .study-tiles .study-tile {
+  display: block;
+  position: relative;
+  border-width: 9px 9px 12px 9px;
+  border-image: var(--stone) 12 12 16 12 fill / 9px 9px 12px 9px stretch;
+  padding: 0.12rem 0.45rem 0.08rem;
+  line-height: 1.45;
+
+  > p {
+    display: inline;
+  }
+
+  ul,
+  ol {
+    display: block;
+    padding-inline-start: 0;
+    margin: 0.2rem 0 0;
+  }
+
+  .ticket-progress {
+    float: right;
+    margin: 0.2rem 0 0.15rem 0.8rem;
+  }
+}
+
+article ol.study-tiles .study-tile {
+  padding-inline-start: 2.1rem;
+
+  .study-tile-num {
+    position: absolute;
+    left: 0.45rem;
+    top: 0.12rem;
+    min-width: 0;
+  }
+}
+
+// ---------- links inside notes: small clay chips ----------
+
+article a.internal:not(.study-tile-link):not([role="anchor"]):not(.tag-link):not(.home-tablet) {
+  padding: 0.02em 0.38em 0.06em;
+  color: var(--stone-ink);
+  text-decoration: none;
+  background: var(--chip-face);
+  border: 1px solid var(--chip-rim);
+  border-bottom-width: 2px;
+  border-radius: 3px 5px 3px 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    background-color 0.1s ease,
+    transform 0.08s ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--chip-face) 70%, var(--light));
+  }
+
+  &:active {
+    border-bottom-width: 1px;
+    position: relative;
+    top: 1px;
+  }
+}
+
+article :is(h1, h2, h3, h4, h5, h6) a.internal:not([role="anchor"]) {
+  all: unset;
+}
+
+// ---------- headings land below the sticky path line ----------
+
+article :is(h1, h2, h3, h4, h5, h6),
+article .callout {
+  scroll-margin-top: 7.5rem;
+}
+
+// ---------- path line: level with the side columns, fades earlier ----------
+
+#quartz-body > .center {
+  @media all and not ($mobile) {
+    padding-top: 0;
+  }
+}
+
+#quartz-body > .center > .study-breadcrumbs {
+  @media all and not ($mobile) {
+    padding-top: 2.3rem;
+
+    &::after {
+      top: calc(2.3rem + 1.55em);
+    }
+  }
+  padding-bottom: 3.2rem;
+  margin-bottom: -2.4rem;
+  background: linear-gradient(
+    to bottom,
+    var(--light) 0,
+    var(--light) 70%,
+    color-mix(in srgb, var(--light) 0%, transparent) 100%
+  );
+}
+
+// ---------- beige instead of blue for quote / info / note blocks (light theme) ----------
+
+:root[saved-theme="light"]
+  .callout:is([data-callout="quote"], [data-callout="info"], [data-callout="note"]) {
+  --color: #93744c;
+  --border: #93744c40;
+  --bg: #c8a97a1c;
+}
+
+// ---------- papyrus: smaller decorative rods with knobs ----------
+
+.fc-papyrus::before,
+.fc-papyrus::after {
+  left: -0.85rem;
+  right: -0.85rem;
+  height: 0.9rem;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    radial-gradient(
+      circle at 0.45rem 50%,
+      #e8c58b 0 0.16rem,
+      #8a5d36 0.18rem 0.42rem,
+      transparent 0.44rem
+    ),
+    radial-gradient(
+      circle at calc(100% - 0.45rem) 50%,
+      #e8c58b 0 0.16rem,
+      #8a5d36 0.18rem 0.42rem,
+      transparent 0.44rem
+    ),
+    linear-gradient(to bottom, #c49a68, #8e6742 55%, #5f432a) center / calc(100% - 1.5rem) 0.46rem
+      no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+.fc-papyrus::before {
+  top: -0.48rem;
+}
+
+.fc-papyrus::after {
+  bottom: -0.48rem;
+}
+
+// ---------- contents: open only on notes, the stone man marks where you are ----------
+
+body:not(.is-note) .sidebar .toc {
+  display: none;
+}
+
+body[data-slug="index"] .sidebar .toc,
+body[data-slug^="курс-"] .sidebar .toc {
+  display: none;
+}
+
+.toc-content.has-stone-man {
+  position: relative;
+  padding-inline-start: 1.35rem;
+}
+
+.toc-stone-man {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform 0.6s cubic-bezier(0.45, 1.5, 0.45, 1);
+  pointer-events: none;
+
+  svg {
+    display: block;
+  }
+
+  .sm-body {
+    fill: var(--stone-mute);
+    stroke: color-mix(in srgb, var(--stone-mute) 60%, var(--dark));
+    stroke-width: 0.8;
+  }
+
+  .sm-eye {
+    fill: var(--light);
+  }
+
+  .sm-legs {
+    stroke: var(--stone-mute);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  &.is-hopping svg {
+    animation: stone-hop 0.6s ease;
+  }
+}
+
+@keyframes stone-hop {
+  0% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: translateY(-5px) rotate(-14deg);
+  }
+  60% {
+    transform: translateY(1px) rotate(10deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+.toc a.is-here {
+  color: var(--secondary) !important;
+  font-weight: 600;
+}
+
+// ---------- home page: carved title and four course tablets ----------
+
+body[data-slug="index"] {
+  #quartz-body {
+    display: block;
+  }
+
+  .sidebar.right,
+  .page-header,
+  .page-footer,
+  .center > hr,
+  footer {
+    display: none !important;
+  }
+
+  // Only the theme switch stays, in the corner.
+  #quartz-body > .sidebar.left {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: auto;
+    z-index: 40;
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+
+    > :not(.flex-component) {
+      display: none !important;
+    }
+
+    .flex-component > :not(:has(.darkmode)) {
+      display: none;
+    }
+
+    .search,
+    .study-rail-cards {
+      display: none !important;
+    }
+  }
+
+  .center {
+    max-width: none;
+    margin: 0;
+  }
+
+  article > :not(.home-stage) {
+    display: none;
+  }
+}
+
+.home-stage {
+  min-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.8rem, 5vh, 3.4rem);
+  padding: 2rem 1rem;
+}
+
+.home-title {
+  width: min(560px, 82vw);
+  height: auto;
+  overflow: visible;
+
+  .cut {
+    fill: var(--home-cut);
+  }
+
+  .cut-light {
+    fill: var(--home-cut-light);
+  }
+}
+
+.home-tablets {
+  display: flex;
+  gap: clamp(0.8rem, 2.4vw, 1.8rem);
+  justify-content: center;
+  filter: drop-shadow(0 4px 6px rgba(50, 32, 16, 0.25));
+
+  @media all and ($mobile) {
+    flex-direction: column;
+    width: min(22rem, 100%);
+  }
+}
+
+.home-tablet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: clamp(7.5rem, 15vw, 11rem);
+  aspect-ratio: 3 / 5;
+  box-sizing: border-box;
+  color: var(--stone-ink);
+  text-decoration: none;
+  font-family: "PT Serif", Georgia, serif;
+  border-style: solid;
+  border-width: 14px 14px 19px 14px;
+  border-image: var(--stone) 12 12 16 12 fill / 14px 14px 19px 14px stretch;
+  transition:
+    transform 0.12s ease,
+    filter 0.12s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    filter: brightness(1.05);
+  }
+
+  &:active {
+    transform: translateY(2px);
+    filter: brightness(0.95);
+  }
+
+  .home-numeral {
+    font-size: clamp(2.6rem, 5vw, 3.8rem);
+    letter-spacing: 0.08em;
+    line-height: 1;
+    // Cut into the stone: dark letters with a light lower edge.
+    text-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.45),
+      0 -1px 0 rgba(0, 0, 0, 0.15);
+  }
+
+  .home-label {
+    font-family: "PT Sans", system-ui, sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--stone-mute);
+  }
+
+  @media all and ($mobile) {
+    width: 100%;
+    aspect-ratio: auto;
+    flex-direction: row;
+    gap: 0.9rem;
+    padding: 0.6rem 0;
+
+    .home-numeral {
+      font-size: 2.4rem;
+    }
+  }
+}
+
+.home-fall {
+  position: fixed;
+  inset: 0;
+  z-index: 1999;
+  pointer-events: none;
+}
+
+.home-shard {
+  position: fixed !important;
+  margin: 0 !important;
+  will-change: transform, opacity;
+}
+
+.home-dust {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--home-mote);
+    filter: blur(0.5px);
+  }
+}
+
+// ---------- course pages: decks on the right (wider), exams on the left ----------
+
+.page > #quartz-body {
+  body[data-slug^="курс-"] & {
+    @media all and ($desktop) {
+      grid-template-columns: 16rem minmax(0, 42rem) 19rem;
+    }
+  }
+}
+
+.course-decks,
+.exam-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem 0.95rem 1rem;
+  border: 1px solid var(--lightgray);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--lightgray) 22%, transparent);
+  font-family: var(--headerFont);
+  margin-bottom: 1rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gray);
+  }
+}
+
+.course-deck {
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+  font: inherit;
+  color: var(--stone-ink);
+  padding: 0.25rem 0.4rem 0.2rem;
+  cursor: pointer;
+  border-style: solid;
+  border-width: 7px 7px 9px 7px;
+  border-image: var(--stone) 12 12 16 12 fill / 7px 7px 9px 7px stretch;
+  background: none;
+  transition: transform 0.08s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &.is-empty {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .course-deck-name {
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .course-deck-count {
+    font-size: 0.78rem;
+    color: var(--stone-mute);
+  }
+
+  .course-deck-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--stone-mute);
+
+    .fc-bar {
+      flex: 1;
+    }
+  }
+}
+
+.exam-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.4rem;
+    font-size: 0.88rem;
+    padding: 0.3rem 0.45rem;
+    background: var(--chip-face);
+    border: 1px solid var(--chip-rim);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    color: var(--stone-ink);
+  }
+
+  li.is-soon {
+    border-color: var(--tb-theorem);
+  }
+
+  .exam-name {
+    font-weight: 600;
+  }
+
+  .exam-date {
+    grid-column: 1;
+    font-size: 0.78rem;
+    color: var(--stone-mute);
+  }
+
+  .exam-remove {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    border: 0;
+    background: none;
+    color: var(--stone-mute);
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+
+  .exam-empty {
+    display: block;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gray);
+    font-size: 0.8rem;
+  }
+}
+
+.exam-form {
+  display: grid;
+  gap: 0.4rem;
+
+  select,
+  input[type="date"] {
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--stone-ink);
+    background: var(--chip-face);
+    border: 1px solid var(--chip-rim);
+    border-radius: 4px;
+    padding: 0.3rem 0.4rem;
+    color-scheme: light dark;
+  }
+
+  button {
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    color: #4a3622;
+    background: #f3e7cc;
+    border: 1px solid #c9b18a;
+    border-radius: 4px;
+    padding: 0.35rem 0.6rem;
+    box-shadow: 0 2px 0 #b99d70;
+
+    &:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+  }
+
+  .exam-error {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--tb-theorem);
+
+    &:empty {
+      display: none;
+    }
+  }
+}
+
+// Empty course: a cave painting in the middle.
+.rock-art {
+  display: block;
+  width: min(440px, 86%);
+  margin: 3rem auto 2rem;
+
+  g[fill="none"] {
+    stroke: var(--ochre);
+    stroke-width: 4;
+  }
+
+  .rock-dots circle,
+  .rock-hand {
+    fill: var(--ochre);
+    opacity: 0.75;
+  }
+}

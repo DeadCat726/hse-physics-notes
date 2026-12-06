@@ -487,6 +487,20 @@ function setupStudyTools() {
       window.addCleanup?.(() => check.removeEventListener("click", toggle))
     }
   }
+  // Course pages: one deck per discipline, with its progress.
+  for (const deck of document.querySelectorAll<HTMLButtonElement>(".course-deck[data-course]")) {
+    const course = deck.dataset.course!
+    const open = () => openTrainer(course, "", "course")
+    deck.addEventListener("click", open)
+    window.addCleanup?.(() => deck.removeEventListener("click", open))
+    const out = deck.querySelector<HTMLElement>(".course-deck-progress")
+    fetchDeck(course).then((data) => {
+      if (!data || !out) return
+      const all = data.pages.flatMap((p) => p.cards)
+      const c = counts(all, readProgress(course))
+      out.replaceChildren(progressBar(c), document.createTextNode(` ${c.known} из ${all.length}`))
+    })
+  }
   applySelfCheck(load(SELF_CHECK_KEY) === "1")
   refreshToolbars()
   measureTopBar()

@@ -311,7 +311,8 @@ function leadLink(item: Element): Element | undefined {
  */
 export function markHubTiles(tree: Root, file: VFile) {
   const slug = file.data.slug
-  if (!slug?.startsWith("материал/") || file.data.hasNoteHeading) return
+  const coursePage = /^курс-\d+$/.test(slug ?? "")
+  if (!(slug?.startsWith("материал/") || coursePage) || file.data.hasNoteHeading) return
   const visit = (node: Root | Element, nested: boolean) => {
     for (const child of node.children) {
       if (!isElement(child)) continue

@@ -36,8 +36,23 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
 
   add("Главная", "index")
   if (parts[0] === "материал") {
-    const courseSection = catalog.courseSections.get(parts.slice(0, 2).join("/"))
-    if (courseSection) add(names[1], "index", courseSection)
+    let hubSlug: string = current
+    for (let i = folder.length; i > 0; i--) {
+      const hub = catalog.routes.get(folder.slice(0, i).join("/"))
+      if (hub?.slug) {
+        hubSlug = hub.slug
+        break
+      }
+    }
+    const courseSection =
+      catalog.hubHomes.get(hubSlug) ??
+      catalog.hubHomes.get(current) ??
+      catalog.courseSections.get(parts.slice(0, 2).join("/"))
+    if (courseSection) {
+      const coursePage = catalog.notes.get(courseSection.page)
+      add(String(coursePage?.frontmatter?.title ?? "Курс"), courseSection.page)
+      add(names[1], courseSection.page, courseSection.section)
+    }
   }
   for (let i = 0; i < folder.length; i++) {
     const section = folder.slice(0, i + 1).join("/")

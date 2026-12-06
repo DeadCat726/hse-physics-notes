@@ -8,18 +8,30 @@ export function studyCatalog(files: QuartzPluginData[]) {
       file.slug && file.relativePath?.endsWith(".md") ? [[file.slug as string, file] as const] : [],
     ),
   )
-  const home = notes.get("index")
-  const courseSections = new Map<string, string>()
+  // Hubs are listed on the course pages (курс-1…курс-4); the Навигация note still lists every
+  // hub, including ones no course page shows yet.
+  const homes = [...notes.values()].filter(
+    (f) => /^курс-\d+$/.test(f.slug ?? "") || f.slug === "навигация" || f.slug === "index",
+  )
+  const courseSections = new Map<string, { page: string; section: string }>()
+  /** Which course page (and which section of it) lists a hub: Линал is on two course pages. */
+  const hubHomes = new Map<string, { page: string; section: string }>()
   const hubs = new Map<string, QuartzPluginData>()
   const routes = new Map<string, QuartzPluginData>()
   const order = new Map<string, number>()
 
   const folderOf = (slug: string) => slug.slice(0, slug.lastIndexOf("/"))
-  for (const { slug, section } of home?.studyLinks ?? []) {
+  const links = homes.flatMap((home) =>
+    (home.studyLinks ?? []).map((link) => ({ ...link, page: home.slug as string })),
+  )
+  for (const { slug, section, page } of links) {
     const hub = notes.get(slug)
     if (!hub || !slug.startsWith("материал/")) continue
     const course = slug.split("/").slice(0, 2).join("/")
-    if (section) courseSections.set(course, section)
+    if (section && /^курс-/.test(page)) {
+      if (!courseSections.has(course)) courseSections.set(course, { page, section })
+      if (!hubHomes.has(slug)) hubHomes.set(slug, { page, section })
+    }
     hubs.set(slug, hub)
     routes.set(folderOf(slug), hub)
   }
@@ -43,5 +55,5 @@ export function studyCatalog(files: QuartzPluginData[]) {
     }
   }
 
-  return { notes, hubs, routes, courseSections, order }
+  return { notes, hubs, routes, courseSections, hubHomes, order }
 }

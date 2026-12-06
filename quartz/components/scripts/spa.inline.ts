@@ -2,6 +2,7 @@ import micromorph from "micromorph"
 import "./sidebar-state"
 import "./ticket-progress"
 import "./study-tools"
+import "./study-home"
 import { FullSlug, RelativeURL, getFullSlug, normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
 

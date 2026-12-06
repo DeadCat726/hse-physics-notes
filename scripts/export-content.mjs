@@ -329,6 +329,49 @@ async function main() {
     dateStyle: "long",
     timeZone: "Europe/Moscow",
   }).format(date)
+  // Курсы: семестры 1–2 → I курс, 3–4 → II курс и т. д. Физику первому курсу пока не показываем.
+  const roman = ["I", "II", "III", "IV"]
+  const perCourse = [[], [], [], []]
+  for (const block of courses.split(/\n(?=## )/)) {
+    const [head, ...rest] = block.split(/\n(?=### )/)
+    const discipline = head.split("\n")[0]
+    const intro = head
+      .split("\n")
+      .slice(1)
+      .join("\n")
+      .replace(/^-{3,}\s*$/gm, "")
+      .trim()
+    for (const part of rest) {
+      const semester = Number(/^### (\d+) семестр/.exec(part)?.[1])
+      if (!semester) continue
+      const course = Math.ceil(semester / 2) - 1
+      if (course < 0 || course > 3) continue
+      if (course === 0 && /^## Физика/.test(discipline)) continue
+      const body = part.replace(/^-{3,}\s*$/gm, "").trim()
+      const list = perCourse[course]
+      const last = list[list.length - 1]
+      if (last?.discipline === discipline) last.parts.push(body)
+      else list.push({ discipline, intro, parts: [body] })
+    }
+  }
+  perCourse.forEach((list, i) => {
+    const lines = [
+      "---",
+      `title: ${roman[i]} курс`,
+      `description: Конспекты ${roman[i]} курса.`,
+      "---",
+      "",
+    ]
+    if (!list.length) lines.push("*Здесь пока пусто: материалы этого курса ещё впереди.*", "")
+    for (const { discipline, intro, parts } of list) {
+      lines.push(discipline, "")
+      if (intro) lines.push(intro, "")
+      for (const part of parts) lines.push(part, "")
+    }
+    setFile(`курс-${i + 1}.md`, Buffer.from(lines.join("\n")))
+  })
+
+  // Главная: четыре таблички курсов. Оформление и анимацию добавляет скрипт сайта.
   setFile(
     "index.md",
     Buffer.from(
@@ -338,16 +381,9 @@ async function main() {
         "description: Студенческие конспекты по физике и математике.",
         "---",
         "",
-        "Студенческая база конспектов по физике и математике. Выберите дисциплину ниже или найдите тему через поиск.",
-        "",
-        "Для повторения материала пригодится заметка [[Подготовка материала|«Подготовка материала»]].",
+        ...roman.map((r, i) => `- [[курс-${i + 1}|${r}]]`),
         "",
         "Последнее обновление материалов — " + updated,
-        "",
-        "> [!note] О конспектах",
-        "> Это независимый студенческий проект. База постепенно пополняется. В конспектах могут встречаться ошибки и незавершённые разделы.",
-        "",
-        courses,
         "",
       ].join("\n"),
     ),
@@ -389,7 +425,7 @@ async function main() {
       notes.length +
       ". Вложения: " +
       (names.length - notes.length - 1) +
-      ". Сгенерированных главных страниц: 1.",
+      ". Сгенерированных главных страниц: 5.",
   )
 
   if (!values.apply || !(added.length || changed.length || removed.length)) return

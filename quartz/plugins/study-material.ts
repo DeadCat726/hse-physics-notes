@@ -152,7 +152,8 @@ function collectStudyLinks(tree: Root, file: VFile) {
     const slug = node.properties["data-slug"]
     if (typeof slug !== "string" || !slug.startsWith("материал/") || seen.has(slug)) return
     seen.add(slug)
-    links.push({ slug, ...(file.data.slug === "index" && section ? { section } : {}) })
+    const home = file.data.slug === "index" || /^курс-\d+$/.test(file.data.slug ?? "")
+    links.push({ slug, ...(home && section ? { section } : {}) })
   })
   if (links.length) file.data.studyLinks = links
   const heading = /^#{1,6}\s+§\s*(\d+(?:\.\d+)+)/m.exec(String(file.value))
