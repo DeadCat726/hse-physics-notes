@@ -24,10 +24,14 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
     if (seen.has(key) || (slug === current && !anchor) || !ctx.allSlugs.includes(slug as FullSlug))
       return
     seen.add(key)
-    crumbs.push({
-      title,
-      href: resolveRelative(current, slug as FullSlug) + (anchor ? "#" + anchor : ""),
-    })
+    const href = resolveRelative(current, slug as FullSlug) + (anchor ? "#" + anchor : "")
+    // "Матан" (the course on the home page) and "Матан" (its hub): keep one crumb, the hub.
+    const last = crumbs[crumbs.length - 1]
+    if (last?.title === title) {
+      last.href = href
+      return
+    }
+    crumbs.push({ title, href })
   }
 
   add("Главная", "index")

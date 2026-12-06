@@ -3,6 +3,7 @@ import type { VFile } from "vfile"
 import { visit } from "unist-util-visit"
 import type { QuartzTransformerPluginInstance } from "./types"
 import { studyCatalog, type StudyLink } from "./study-catalog"
+import { collectFlashcards, openStatements, retitle, tidyNoteHeader } from "./study-extras"
 
 export type TicketRow = { slug: string; number: number }
 
@@ -160,6 +161,10 @@ export const StudyMaterial: QuartzTransformerPluginInstance = {
         repairMathParagraphs(tree)
         markTicketLists(tree, file)
         collectStudyLinks(tree, file)
+        collectFlashcards(tree, file)
+        openStatements(tree, file)
+        tidyNoteHeader(tree, file)
+        retitle(file)
       },
     ]
   },

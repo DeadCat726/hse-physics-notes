@@ -5,35 +5,38 @@ configuration:
   locale: ru-RU
   baseUrl: null
   analytics: null
+  # Вариант «Учебник»: текст с засечками, заголовки без засечек, бумажная палитра.
+  # Шрифты скачиваются при сборке и раздаются с сайта (selfHosted). Если сборка
+  # не сможет их скачать, верни fontOrigin: local — тогда сработают запасные шрифты.
   fonts:
-    fontOrigin: local
+    fontOrigin: selfHosted
   theme:
     cdnCaching: false
     fontOrigin: local
     typography:
-      header: system-ui
-      body: system-ui
-      code: ui-monospace
+      header: PT Sans
+      body: PT Serif
+      code: PT Mono
     colors:
       lightMode:
-        light: "#fbfcfd"
-        lightgray: "#dbe3eb"
-        gray: "#536476"
-        darkgray: "#263443"
-        dark: "#152638"
-        secondary: "#245b85"
-        tertiary: "#1c6a65"
-        highlight: "#245b851a"
-        textHighlight: "#f9dc8799"
+        light: "#fbf8f1"
+        lightgray: "#e3dccd"
+        gray: "#857a69"
+        darkgray: "#302a22"
+        dark: "#1f1a14"
+        secondary: "#9a4a2e"
+        tertiary: "#2f6a5a"
+        highlight: "#9a4a2e14"
+        textHighlight: "#f2d58a99"
       darkMode:
-        light: "#151c26"
-        lightgray: "#334457"
-        gray: "#a5b5c7"
-        darkgray: "#d5dfeb"
-        dark: "#edf2f8"
-        secondary: "#a1ceff"
-        tertiary: "#95d6cd"
-        highlight: "#a1ceff23"
+        light: "#1b1915"
+        lightgray: "#3a342c"
+        gray: "#a69a88"
+        darkgray: "#e2d9c9"
+        dark: "#f3ecdf"
+        secondary: "#e3a07d"
+        tertiary: "#9cc8b4"
+        highlight: "#e3a07d1f"
         textHighlight: "#8c682a99"
   links:
     markdownLinkResolution: shortest

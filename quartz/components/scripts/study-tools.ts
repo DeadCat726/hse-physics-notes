@@ -1,0 +1,385 @@
+// Study tools: self-check mode for statements and definition flashcards with progress.
+
+type Card = { id: string; front: string; back: string; anchor?: string }
+type DeckPage = { slug: string; title: string; paragraph?: string; cards: Card[] }
+type Deck = { course: string; title: string; pages: DeckPage[] }
+type Entry = { box: number; seen: number; last: number }
+type Progress = Record<string, Entry>
+type Status = "new" | "learning" | "known"
+type Scope = { label: string; cards: (Card & { page: DeckPage })[] }
+
+const SELF_CHECK_KEY = "hse-physics:self-check"
+const progressKey = (course: string) => "hse-physics:cards:" + course
+const memory = new Map<string, string>()
+const decks = new Map<string, Promise<Deck | null>>()
+
+function load(key: string) {
+  if (memory.has(key)) return memory.get(key) ?? null
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function save(key: string, value: string | null) {
+  if (value === null) memory.delete(key)
+  else memory.set(key, value)
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    // Storage can be unavailable (private mode): keep the value for this visit.
+  }
+}
+
+function readProgress(course: string): Progress {
+  try {
+    return JSON.parse(load(progressKey(course)) ?? "{}") as Progress
+  } catch {
+    return {}
+  }
+}
+
+const statusOf = (entry?: Entry): Status => (!entry ? "new" : entry.box >= 2 ? "known" : "learning")
+
+/** Path from the current page to the site root, e.g. `../../../`. */
+function rootPath() {
+  const slug = document.body.dataset.slug ?? ""
+  const depth = slug.split("/").length - 1
+  return depth > 0 ? "../".repeat(depth) : "./"
+}
+
+function fetchDeck(course: string) {
+  let deck = decks.get(course)
+  if (!deck) {
+    deck = fetch(rootPath() + "flashcards/" + course + ".json")
+      .then((r) => (r.ok ? (r.json() as Promise<Deck>) : null))
+      .catch(() => null)
+    decks.set(course, deck)
+  }
+  return deck
+}
+
+const withRoot = (html: string) => html.replaceAll("__ROOT__/", rootPath())
+
+function counts(cards: Card[], progress: Progress) {
+  const result = { new: 0, learning: 0, known: 0 }
+  for (const card of cards) result[statusOf(progress[card.id])]++
+  return result
+}
+
+function progressBar(c: { new: number; learning: number; known: number }) {
+  const total = c.new + c.learning + c.known || 1
+  const bar = document.createElement("span")
+  bar.className = "fc-bar"
+  for (const status of ["known", "learning", "new"] as const) {
+    const part = document.createElement("span")
+    part.className = "fc-bar-" + status
+    part.style.width = (100 * c[status]) / total + "%"
+    bar.append(part)
+  }
+  return bar
+}
+
+// ---------- self-check ----------
+
+function setFolded(callout: HTMLElement, folded: boolean) {
+  callout.classList.toggle("is-collapsed", folded)
+  callout.querySelector(".callout-fold")?.classList.toggle("is-collapsed", folded)
+  const content = callout.querySelector<HTMLElement>(":scope > .callout-content")
+  if (content) content.style.gridTemplateRows = folded ? "0fr" : "1fr"
+}
+
+function applySelfCheck(on: boolean) {
+  for (const callout of document.querySelectorAll<HTMLElement>("article .callout.is-statement"))
+    setFolded(callout, on)
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".study-tools-check"))
+    button.setAttribute("aria-pressed", String(on))
+  document.body.classList.toggle("self-check", on)
+}
+
+// ---------- flashcards ----------
+
+function buildScopes(deck: Deck, pageSlug: string, progress: Progress) {
+  const all = deck.pages.flatMap((page) => page.cards.map((card) => ({ ...card, page })))
+  const scopes: Scope[] = []
+  const own = all.filter((card) => card.page.slug === pageSlug)
+  if (own.length) scopes.push({ label: "Этот параграф", cards: own })
+  scopes.push({ label: "Весь курс", cards: all })
+  const hard = all.filter((card) => statusOf(progress[card.id]) === "learning")
+  if (hard.length) scopes.push({ label: "Только «повторить»", cards: hard })
+  return scopes
+}
+
+function shuffle<T>(items: T[]) {
+  const copy = [...items]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
+}
+
+function openTrainer(course: string, pageSlug: string, startWith: "page" | "course") {
+  const overlay = el("div", "fc-overlay")
+  const dialog = el("div", "fc-dialog")
+  dialog.setAttribute("role", "dialog")
+  dialog.setAttribute("aria-modal", "true")
+  dialog.setAttribute("aria-label", "Карточки")
+  overlay.append(dialog)
+  document.body.append(overlay)
+  document.body.classList.add("fc-open")
+
+  let onKey: ((e: KeyboardEvent) => void) | null = null
+  const close = () => {
+    if (onKey) document.removeEventListener("keydown", onKey)
+    overlay.remove()
+    document.body.classList.remove("fc-open")
+    refreshToolbars()
+  }
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) close()
+  })
+  const setKeys = (handler: ((e: KeyboardEvent) => void) | null) => {
+    if (onKey) document.removeEventListener("keydown", onKey)
+    onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close()
+      handler?.(e)
+    }
+    document.addEventListener("keydown", onKey)
+  }
+  const header = (title: string) => {
+    const top = el("div", "fc-top")
+    top.append(el("span", "fc-course", title))
+    const x = el("button", "fc-close", "×")
+    x.type = "button"
+    x.setAttribute("aria-label", "Закрыть")
+    x.addEventListener("click", close)
+    top.append(x)
+    return top
+  }
+
+  dialog.replaceChildren(header("Карточки"), el("p", "fc-muted", "Загружаю колоду…"))
+  setKeys(null)
+
+  fetchDeck(course).then((deck) => {
+    if (!deck) {
+      dialog.replaceChildren(header("Карточки"), el("p", "fc-muted", "Колода не загрузилась."))
+      return
+    }
+
+    const menu = () => {
+      const progress = readProgress(course)
+      const scopes = buildScopes(deck, pageSlug, progress)
+      const all = scopes.find((s) => s.label === "Весь курс")!.cards
+      const c = counts(all, progress)
+      const box = el("div", "fc-menu")
+      const summary = el("p", "fc-summary")
+      summary.append(
+        el("strong", undefined, `${c.known} знаю`),
+        document.createTextNode(` · ${c.learning} повторить · ${c.new} новых`),
+      )
+      box.append(progressBar(c), summary)
+
+      const start = el("div", "fc-scopes")
+      for (const scope of scopes) {
+        const b = el("button", "fc-primary", `${scope.label} · ${scope.cards.length}`)
+        b.type = "button"
+        b.addEventListener("click", () => session(scope))
+        start.append(b)
+      }
+      box.append(start)
+
+      const list = el("ol", "fc-pages")
+      for (const page of deck.pages) {
+        const item = el("li")
+        const name = el("button", "fc-link", page.title)
+        name.type = "button"
+        name.addEventListener("click", () =>
+          session({ label: page.title, cards: page.cards.map((card) => ({ ...card, page })) }),
+        )
+        const pc = counts(page.cards, progress)
+        item.append(
+          name,
+          progressBar(pc),
+          el("span", "fc-muted", `${pc.known}/${page.cards.length}`),
+        )
+        list.append(item)
+      }
+      box.append(el("h3", "fc-heading", "По параграфам"), list)
+
+      const reset = el("button", "fc-reset", "Сбросить прогресс")
+      reset.type = "button"
+      reset.addEventListener("click", () => {
+        if (!reset.dataset.armed) {
+          reset.dataset.armed = "1"
+          reset.textContent = "Точно сбросить? Нажми ещё раз"
+          return
+        }
+        save(progressKey(course), null)
+        menu()
+      })
+      box.append(reset)
+      dialog.replaceChildren(header(`Карточки · ${deck.title}`), box)
+      setKeys(null)
+    }
+
+    const session = (scope: Scope) => {
+      const progress = readProgress(course)
+      const order = (s: Status) => (s === "known" ? 1 : 0)
+      const queue = shuffle(scope.cards).sort(
+        (a, b) => order(statusOf(progress[a.id])) - order(statusOf(progress[b.id])),
+      )
+      const total = queue.length
+      let done = 0
+      let remembered = 0
+      const again = new Set<string>()
+
+      const show = () => {
+        const card = queue.shift()
+        if (!card) return finish()
+        const view = el("div", "fc-card")
+        const meta = el("div", "fc-meta")
+        meta.append(el("span", undefined, card.page.title))
+        meta.append(el("span", "fc-muted", `${done + 1} / ${total}`))
+        const front = el("div", "fc-front")
+        front.innerHTML = withRoot(card.front)
+        const back = el("div", "fc-back")
+        back.hidden = true
+        back.innerHTML = withRoot(card.back)
+        const link = el("a", "fc-source", "Открыть в конспекте ↗")
+        link.href =
+          rootPath() + card.page.slug + (card.anchor ? "#" + encodeURIComponent(card.anchor) : "")
+        link.addEventListener("click", close)
+        back.append(link)
+
+        const actions = el("div", "fc-actions")
+        const flip = el("button", "fc-primary", "Показать определение")
+        flip.type = "button"
+        const no = el("button", "fc-no", "Не помню")
+        const yes = el("button", "fc-yes", "Помню")
+        no.type = yes.type = "button"
+        no.hidden = yes.hidden = true
+        actions.append(flip, no, yes)
+
+        const reveal = () => {
+          back.hidden = false
+          flip.hidden = true
+          no.hidden = yes.hidden = false
+          yes.focus()
+        }
+        const answer = (ok: boolean) => {
+          const store = readProgress(course)
+          const entry = store[card.id] ?? { box: 0, seen: 0, last: 0 }
+          entry.box = ok ? Math.min(entry.box + 1, 3) : 0
+          entry.seen++
+          entry.last = Date.now()
+          store[card.id] = entry
+          save(progressKey(course), JSON.stringify(store))
+          if (ok) {
+            done++
+            if (!again.has(card.id)) remembered++
+          } else {
+            again.add(card.id)
+            queue.splice(Math.min(3, queue.length), 0, card)
+          }
+          show()
+        }
+        flip.addEventListener("click", reveal)
+        no.addEventListener("click", () => answer(false))
+        yes.addEventListener("click", () => answer(true))
+        setKeys((e) => {
+          if (e.key === " " || e.key === "Enter") {
+            if (!back.hidden) return
+            e.preventDefault()
+            reveal()
+          } else if (!back.hidden && e.key === "1") answer(false)
+          else if (!back.hidden && e.key === "2") answer(true)
+        })
+
+        view.append(meta, front, back, actions)
+        dialog.replaceChildren(header(`Карточки · ${scope.label}`), view)
+        flip.focus()
+      }
+
+      const finish = () => {
+        const box = el("div", "fc-menu")
+        box.append(
+          el("p", "fc-summary", `Готово: с первого раза ${remembered} из ${total}.`),
+          el("p", "fc-muted", again.size ? `На повтор ушло ${again.size}.` : "Без ошибок."),
+        )
+        const back = el("button", "fc-primary", "К списку колод")
+        back.type = "button"
+        back.addEventListener("click", menu)
+        box.append(back)
+        dialog.replaceChildren(header(`Карточки · ${scope.label}`), box)
+        setKeys(null)
+        back.focus()
+      }
+      show()
+    }
+
+    if (startWith === "page") {
+      const scopes = buildScopes(deck, pageSlug, readProgress(course))
+      session(scopes[0])
+    } else menu()
+  })
+}
+
+// ---------- toolbar ----------
+
+function refreshToolbars() {
+  for (const bar of document.querySelectorAll<HTMLElement>(".study-tools")) {
+    const course = bar.dataset.course
+    const out = bar.querySelector<HTMLElement>(".study-tools-progress")
+    if (!course || !out) continue
+    fetchDeck(course).then((deck) => {
+      if (!deck) return
+      const progress = readProgress(course)
+      const all = deck.pages.flatMap((p) => p.cards)
+      const c = counts(all, progress)
+      out.replaceChildren(progressBar(c), document.createTextNode(` ${c.known} из ${all.length}`))
+      out.title = `Знаю ${c.known} · повторить ${c.learning} · новых ${c.new}`
+    })
+  }
+}
+
+function setupStudyTools() {
+  for (const bar of document.querySelectorAll<HTMLElement>(".study-tools")) {
+    // Show the bar under the note's own heading when the page has one.
+    const heading = document.querySelector("article .note-heading")
+    const anchor = heading?.closest(".el-h1") ?? heading
+    if (anchor && bar.previousElementSibling !== anchor) anchor.after(bar)
+
+    const course = bar.dataset.course
+    const page = bar.dataset.page ?? ""
+    for (const button of bar.querySelectorAll<HTMLButtonElement>(".study-tools-deck")) {
+      const open = () =>
+        course && openTrainer(course, page, button.dataset.scope === "page" ? "page" : "course")
+      button.addEventListener("click", open)
+      window.addCleanup?.(() => button.removeEventListener("click", open))
+    }
+    const check = bar.querySelector<HTMLButtonElement>(".study-tools-check")
+    if (check) {
+      const toggle = () => {
+        const on = load(SELF_CHECK_KEY) !== "1"
+        save(SELF_CHECK_KEY, on ? "1" : null)
+        applySelfCheck(on)
+      }
+      check.addEventListener("click", toggle)
+      window.addCleanup?.(() => check.removeEventListener("click", toggle))
+    }
+  }
+  applySelfCheck(load(SELF_CHECK_KEY) === "1")
+  refreshToolbars()
+}
+
+document.addEventListener("nav", setupStudyTools)

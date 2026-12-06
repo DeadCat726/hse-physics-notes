@@ -1,0 +1,296 @@
+import path from "node:path"
+import type { Element, ElementContent, Root, RootContent } from "hast"
+import type { VFile } from "vfile"
+import { toHtml } from "hast-util-to-html"
+
+/**
+ * Textbook design draft: tidy note headers, open statements by default and collect
+ * definition flashcards. Runs inside StudyMaterial's html plugin.
+ */
+
+export type Flashcard = {
+  id: string
+  /** HTML of the card's front side: the term or the section it comes from. */
+  front: string
+  /** HTML of the definition. Relative links start with `__ROOT__/`. */
+  back: string
+  anchor?: string
+}
+
+declare module "vfile" {
+  interface DataMap {
+    flashcards: Flashcard[]
+    flashcardCourse: string
+    hasNoteHeading: boolean
+    hasStatements: boolean
+  }
+}
+
+/** Courses with a definition deck. Key: the course folder's slug. */
+export const FLASHCARD_COURSES: Record<string, { key: string; title: string; kinds: string[] }> = {
+  матан: { key: "matan", title: "Матанализ", kinds: ["definition"] },
+}
+
+/** Callouts that hold a statement: open by default, folded in self-check mode. */
+const STATEMENT_KINDS = new Set(["theorem", "definition"])
+const GENERIC_TITLE = /^\s*(?:\d+°\.\s*)?(?:определени[ея]|definition|формулировка)\s*$/i
+
+const isElement = (node: unknown): node is Element =>
+  typeof node === "object" && node !== null && (node as Element).type === "element"
+const classesOf = (node: Element) => {
+  const value = node.properties?.className
+  return Array.isArray(value)
+    ? value.map(String)
+    : typeof value === "string"
+      ? value.split(" ")
+      : []
+}
+const hasClass = (node: Element, name: string) => classesOf(node).includes(name)
+const calloutType = (node: Element) => {
+  const value = node.properties?.dataCallout ?? node.properties?.["data-callout"]
+  return typeof value === "string" ? value : undefined
+}
+
+/** Obsidian block wrappers (`div.el-p > p`) hide the real block. */
+function unwrap(node: Element): Element {
+  if (node.tagName !== "div" || !classesOf(node).some((c) => c.startsWith("el-"))) return node
+  return node.children.find(isElement) ?? node
+}
+
+/** `raw` nodes (HTML strings from plugins) are not in hast's own node types. */
+type Raw = { type: "raw"; value: string }
+const isRaw = (node: unknown): node is Raw => (node as { type?: string })?.type === "raw"
+
+function textOf(node: Element | RootContent | ElementContent): string {
+  if (node.type === "text") return node.value
+  if (isRaw(node)) return node.value.replace(/<[^>]+>/g, "")
+  if (!isElement(node)) return ""
+  if (hasClass(node, "katex-mathml")) return ""
+  return node.children.map(textOf).join("")
+}
+
+/** The body of the note: the root, or the preview wrapper if it is already there. */
+function noteBody(tree: Root): Root | Element {
+  const elements = tree.children.filter(isElement)
+  if (elements.length === 1 && hasClass(elements[0], "markdown-preview-view")) return elements[0]
+  return tree
+}
+
+/**
+ * The note starts with a link to its hub and a rule (`[[3-МАТАН]]`, `___`). Breadcrumbs
+ * already lead there, so the site drops both. The note's own H1 becomes the page title, and an
+ * italic line right above it (the chapter) becomes its eyebrow.
+ */
+export function tidyNoteHeader(tree: Root, file: VFile) {
+  const slug = file.data.slug
+  if (!slug || slug === "index" || !slug.startsWith("материал/")) return
+  const body = noteBody(tree)
+  const children = body.children as (RootContent | ElementContent)[]
+  const blocks = () =>
+    children.flatMap((child, index) => (isElement(child) ? [{ child, index }] : []))
+
+  const first = blocks()[0]
+  if (first) {
+    const block = unwrap(first.child)
+    const links = block.children.filter(isElement)
+    const loose = block.children
+      .filter((c) => c.type === "text")
+      .map((c) => textOf(c))
+      .join("")
+    const onlyHubLink =
+      block.tagName === "p" &&
+      links.length === 1 &&
+      links[0].tagName === "a" &&
+      hasClass(links[0], "internal") &&
+      /^[\s←→]*$/.test(loose)
+    if (onlyHubLink) {
+      children.splice(first.index, 1)
+      const next = blocks()[0]
+      if (next && unwrap(next.child).tagName === "hr") children.splice(next.index, 1)
+    }
+  }
+
+  const head = blocks().slice(0, 4)
+  const h1 = head.findIndex(({ child }) => unwrap(child).tagName === "h1")
+  if (h1 === -1) return
+  const heading = unwrap(head[h1].child)
+  heading.properties.className = [...classesOf(heading), "note-heading"]
+  file.data.hasNoteHeading = true
+  const before = h1 > 0 ? unwrap(head[h1 - 1].child) : undefined
+  const onlyEmphasis =
+    before?.tagName === "p" &&
+    before.children.filter(isElement).length === 1 &&
+    before.children.find(isElement)?.tagName === "em" &&
+    before.children.every((c) => isElement(c) || textOf(c).trim() === "")
+  if (before && onlyEmphasis) before.properties.className = [...classesOf(before), "note-eyebrow"]
+}
+
+/** Readable titles for tabs, breadcrumbs, the explorer and search. */
+export function retitle(file: VFile) {
+  const frontmatter = file.data.frontmatter
+  const title = frontmatter?.title
+  if (!frontmatter || typeof title !== "string") return
+  let next = title
+  const matan = /^(\d+)-МАТАН$/.exec(title)
+  const linal = /^\d+-(\d+) ЛИНАЛ$/.exec(title)
+  if (matan) next = `Матанализ · ${matan[1]} семестр`
+  else if (linal) next = `Линал · ${linal[1]} модуль`
+  else if (file.data.paragraphNumber && !title.startsWith("§"))
+    next = `§${file.data.paragraphNumber} ${title}`
+  frontmatter.title = next
+}
+
+/**
+ * Theorem and definition callouts fold in the vault (`[!theorem]-`). On the site the statement
+ * is open; only proofs stay folded. Self-check mode folds statements on the client.
+ */
+export function openStatements(tree: Root, file: VFile) {
+  const visit = (node: Root | Element) => {
+    for (const child of node.children) {
+      if (!isElement(child)) continue
+      const type = calloutType(child)
+      if (type && STATEMENT_KINDS.has(type) && hasClass(child, "callout")) {
+        file.data.hasStatements = true
+        child.properties.className = [
+          ...classesOf(child).filter((c) => c !== "is-collapsed"),
+          "is-statement",
+        ]
+        for (const part of child.children) {
+          if (isRaw(part))
+            part.value = part.value.replace("callout-fold is-collapsed", "callout-fold")
+          if (isElement(part) && hasClass(part, "callout-title")) {
+            for (const icon of part.children) {
+              if (isElement(icon) && hasClass(icon, "callout-fold"))
+                icon.properties.className = classesOf(icon).filter((c) => c !== "is-collapsed")
+            }
+          }
+        }
+      }
+      visit(child)
+    }
+  }
+  visit(tree)
+}
+
+function calloutTitle(node: Element): string {
+  for (const part of node.children) {
+    if (isRaw(part)) {
+      const match = /callout-title-inner">([\s\S]*?)<\/div>/.exec(part.value)
+      if (match) return match[1].replace(/^<p>|<\/p>$/g, "").trim()
+    }
+    if (isElement(part) && hasClass(part, "callout-title")) {
+      const inner = part.children.find((c) => isElement(c) && hasClass(c, "callout-title-inner"))
+      if (inner && isElement(inner)) return toHtml(inner.children, { allowDangerousHtml: true })
+    }
+  }
+  return ""
+}
+
+/** Heading HTML without Quartz's collapse marker and anchor link, and without `1°.`. */
+function headingHtml(heading: Element) {
+  const children = structuredClone(heading.children).filter(
+    (c) =>
+      !(
+        isElement(c) &&
+        (hasClass(c, "heading-collapse-indicator") || c.properties?.role === "anchor")
+      ),
+  )
+  const firstText = children.find((c) => c.type === "text")
+  if (firstText && firstText.type === "text")
+    firstText.value = firstText.value.replace(/^\s*\d+°\.\s*/, "")
+  return toHtml(children, { allowDangerousHtml: true }).trim()
+}
+
+function firstStrong(node: Element): Element | undefined {
+  for (const child of node.children) {
+    if (!isElement(child)) continue
+    if (child.tagName === "strong") return child
+    const found = firstStrong(child)
+    if (found) return found
+  }
+}
+
+const external = /^(?:[a-z]+:|#|\/)/i
+function rootRelative(node: Element, page: string) {
+  const folder = path.posix.dirname(page)
+  const walk = (el: Element) => {
+    delete el.properties.id
+    for (const attribute of ["src", "href", "data"]) {
+      const value = el.properties[attribute]
+      if (typeof value !== "string" || external.test(value)) continue
+      el.properties[attribute] = "__ROOT__/" + path.posix.normalize(path.posix.join(folder, value))
+    }
+    for (const child of el.children) if (isElement(child)) walk(child)
+  }
+  walk(node)
+}
+
+function hash(value: string) {
+  let h = 5381
+  for (let i = 0; i < value.length; i++) h = ((h << 5) + h + value.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+/** Definitions of the configured courses become flashcards. Ticket pages only repeat them. */
+export function collectFlashcards(tree: Root, file: VFile) {
+  const slug = file.data.slug
+  if (!slug?.startsWith("материал/") || /\/билет/.test(slug)) return
+  const course = slug.split("/")[1]
+  const config = FLASHCARD_COURSES[course]
+  if (!config) return
+
+  const cards: Flashcard[] = []
+  let heading: Element | undefined
+  const visit = (node: Root | Element) => {
+    for (const child of node.children) {
+      if (!isElement(child)) continue
+      if (/^h[2-4]$/.test(child.tagName)) heading = child
+      const type = calloutType(child)
+      if (!type || !config.kinds.includes(type) || !hasClass(child, "callout")) {
+        visit(child)
+        continue
+      }
+      const content = child.children.find((c) => isElement(c) && hasClass(c, "callout-content"))
+      if (!content || !isElement(content)) continue
+      const title = calloutTitle(child)
+      const titleText = title.replace(/<[^>]+>/g, "")
+      const headingFront = heading ? headingHtml(heading) : ""
+      const strong = firstStrong(content)
+      let front = ""
+      if (titleText && !GENERIC_TITLE.test(titleText)) front = title
+      else if (headingFront && !GENERIC_TITLE.test(headingFront.replace(/<[^>]+>/g, "")))
+        front = headingFront
+      else if (strong) front = toHtml(strong.children, { allowDangerousHtml: true })
+      else front = String(file.data.frontmatter?.title ?? "")
+      const back = structuredClone(content)
+      rootRelative(back, slug)
+      cards.push({
+        id: "",
+        front,
+        back: toHtml(back.children, { allowDangerousHtml: true }),
+        ...(typeof heading?.properties.id === "string" ? { anchor: heading.properties.id } : {}),
+      })
+    }
+  }
+  visit(tree)
+  if (!cards.length) return
+  // Two definitions under one heading: number them, "Ортогональность · 1/2".
+  const fronts = new Map<string, number>()
+  for (const card of cards) fronts.set(card.front, (fronts.get(card.front) ?? 0) + 1)
+  const used = new Map<string, number>()
+  const seen = new Set<string>()
+  file.data.flashcards = cards.map((card) => {
+    const total = fronts.get(card.front) ?? 1
+    let front = card.front
+    if (total > 1) {
+      const n = (used.get(card.front) ?? 0) + 1
+      used.set(card.front, n)
+      front += ` <span class="fc-part">· ${n}/${total}</span>`
+    }
+    let id = config.key + "-" + hash(slug + "|" + front.replace(/<[^>]+>/g, "").trim())
+    while (seen.has(id)) id += "x"
+    seen.add(id)
+    return { ...card, id, front }
+  })
+  file.data.flashcardCourse = course
+}

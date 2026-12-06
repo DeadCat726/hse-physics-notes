@@ -1,7 +1,9 @@
 import { Explorer } from "@quartz-community/explorer"
 import { StudyBreadcrumbs } from "./quartz/components/StudyBreadcrumbs"
+import { StudyTools } from "./quartz/components/StudyTools"
 import { loadQuartzConfig, loadQuartzLayout } from "./quartz/plugins/loader/config-loader"
 import { StudyMaterial } from "./quartz/plugins/study-material"
+import { FlashcardDecks } from "./quartz/plugins/flashcard-decks"
 
 const StudyExplorer = Explorer({
   title: "Дисциплины",
@@ -43,12 +45,13 @@ const StudyExplorer = Explorer({
 
 const config = await loadQuartzConfig()
 config.plugins.transformers.push(StudyMaterial)
+config.plugins.emitters.push(FlashcardDecks())
 export default config
 
 const defaultLayout = await loadQuartzLayout()
 export const layout = await loadQuartzLayout({
   defaults: {
-    beforeBody: [StudyBreadcrumbs, ...(defaultLayout.defaults.beforeBody ?? [])],
+    beforeBody: [StudyBreadcrumbs, ...(defaultLayout.defaults.beforeBody ?? []), StudyTools],
     left: [...(defaultLayout.defaults.left ?? []), StudyExplorer],
   },
 })
