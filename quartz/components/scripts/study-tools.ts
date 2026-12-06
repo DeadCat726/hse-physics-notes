@@ -9,6 +9,7 @@ type Status = "new" | "learning" | "known"
 type Scope = { label: string; cards: (Card & { page: DeckPage })[] }
 
 const SELF_CHECK_KEY = "hse-physics:self-check"
+const pickKey = (course: string) => "hse-physics:cards-pick:" + course
 const progressKey = (course: string) => "hse-physics:cards:" + course
 const memory = new Map<string, string>()
 const decks = new Map<string, Promise<Deck | null>>()
@@ -92,8 +93,12 @@ function setFolded(callout: HTMLElement, folded: boolean) {
 }
 
 function applySelfCheck(on: boolean) {
-  for (const callout of document.querySelectorAll<HTMLElement>("article .callout.is-statement"))
-    setFolded(callout, on)
+  // Only statements (theorems, lemmas, properties) fold; definitions stay open. A callout the
+  // vault did not make foldable has no click handler, so it is left alone too.
+  const statements = document.querySelectorAll<HTMLElement>(
+    'article .callout.is-statement.is-collapsible[data-callout="theorem"]',
+  )
+  for (const callout of statements) setFolded(callout, on)
   for (const button of document.querySelectorAll<HTMLButtonElement>(".study-tools-check"))
     button.setAttribute("aria-pressed", String(on))
   document.body.classList.toggle("self-check", on)
@@ -198,23 +203,65 @@ function openTrainer(course: string, pageSlug: string, startWith: "page" | "cour
       }
       box.append(start)
 
+      // Paragraph picker: tick the paragraphs to drill, remembered per course.
+      let picked: Set<string>
+      try {
+        const saved = JSON.parse(load(pickKey(course)) ?? "null") as string[] | null
+        picked = new Set(saved ?? deck.pages.map((p) => p.slug))
+      } catch {
+        picked = new Set(deck.pages.map((p) => p.slug))
+      }
+      const pickedCards = () =>
+        deck.pages
+          .filter((p) => picked.has(p.slug))
+          .flatMap((page) => page.cards.map((card) => ({ ...card, page })))
+      const runPicked = el("button", "fc-primary")
+      runPicked.type = "button"
+      const syncPicked = () => {
+        const n = pickedCards().length
+        runPicked.textContent = `По выбранным параграфам · ${n}`
+        runPicked.disabled = n === 0
+        save(pickKey(course), JSON.stringify([...picked]))
+      }
+      runPicked.addEventListener("click", () =>
+        session({ label: "Выбранные параграфы", cards: pickedCards() }),
+      )
+
       const list = el("ol", "fc-pages")
+      const boxes: HTMLInputElement[] = []
       for (const page of deck.pages) {
         const item = el("li")
-        const name = el("button", "fc-link", page.title)
-        name.type = "button"
-        name.addEventListener("click", () =>
-          session({ label: page.title, cards: page.cards.map((card) => ({ ...card, page })) }),
-        )
+        const label = el("label", "fc-pick")
+        const tick = el("input")
+        tick.type = "checkbox"
+        tick.checked = picked.has(page.slug)
+        tick.addEventListener("change", () => {
+          if (tick.checked) picked.add(page.slug)
+          else picked.delete(page.slug)
+          syncPicked()
+        })
+        boxes.push(tick)
+        label.append(tick, el("span", undefined, page.title))
         const pc = counts(page.cards, progress)
         item.append(
-          name,
+          label,
           progressBar(pc),
           el("span", "fc-muted", `${pc.known}/${page.cards.length}`),
         )
         list.append(item)
       }
-      box.append(el("h3", "fc-heading", "По параграфам"), list)
+      const toggleAll = el("button", "fc-link", "Выбрать все / снять все")
+      toggleAll.type = "button"
+      toggleAll.addEventListener("click", () => {
+        const on = picked.size < deck.pages.length
+        picked = new Set(on ? deck.pages.map((p) => p.slug) : [])
+        for (const tick of boxes) tick.checked = on
+        syncPicked()
+      })
+      syncPicked()
+      const listHead = el("div", "fc-pages-head")
+      listHead.append(el("h3", "fc-heading", "По параграфам"), toggleAll)
+      box.append(listHead, list, runPicked)
 
       const reset = el("button", "fc-reset", "Сбросить прогресс")
       reset.type = "button"

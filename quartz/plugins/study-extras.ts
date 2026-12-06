@@ -294,3 +294,51 @@ export function collectFlashcards(tree: Root, file: VFile) {
   })
   file.data.flashcardCourse = course
 }
+
+/** The first internal link of a list item, outside its nested lists. */
+function leadLink(item: Element): Element | undefined {
+  for (const child of item.children) {
+    if (!isElement(child) || child.tagName === "ul" || child.tagName === "ol") continue
+    if (child.tagName === "a" && hasClass(child, "internal")) return child
+    const inner = leadLink(child)
+    if (inner) return inner
+  }
+}
+
+/**
+ * Hub lists (paragraphs, lectures, topics, tickets) become clay tablets: each item is a block
+ * you press, with plain text instead of highlighted links. Notes with their own H1 keep lists.
+ */
+export function markHubTiles(tree: Root, file: VFile) {
+  const slug = file.data.slug
+  if (!slug?.startsWith("материал/") || file.data.hasNoteHeading) return
+  const visit = (node: Root | Element, nested: boolean) => {
+    for (const child of node.children) {
+      if (!isElement(child)) continue
+      const isList = child.tagName === "ul" || child.tagName === "ol"
+      if (isList && !nested) {
+        const items = child.children.filter((c): c is Element => isElement(c) && c.tagName === "li")
+        const leads = items.map(leadLink)
+        if (items.length >= 2 && leads.every(Boolean)) {
+          child.properties.className = [...classesOf(child), "study-tiles"]
+          let number = Number(child.properties.start ?? 1)
+          items.forEach((item, i) => {
+            item.properties.className = [...classesOf(item), "study-tile"]
+            const link = leads[i]!
+            link.properties.className = [...classesOf(link), "study-tile-link"]
+            if (child.tagName === "ol")
+              item.children.unshift({
+                type: "element",
+                tagName: "span",
+                properties: { className: ["study-tile-num"], ariaHidden: "true" },
+                children: [{ type: "text", value: String(number++) }],
+              })
+          })
+          continue
+        }
+      }
+      visit(child, nested || isList)
+    }
+  }
+  visit(tree, false)
+}

@@ -1,6 +1,7 @@
 import { Explorer } from "@quartz-community/explorer"
 import { StudyBreadcrumbs } from "./quartz/components/StudyBreadcrumbs"
 import { StudyTools } from "./quartz/components/StudyTools"
+import { StudyPager } from "./quartz/components/StudyPager"
 import { loadQuartzConfig, loadQuartzLayout } from "./quartz/plugins/loader/config-loader"
 import { StudyMaterial } from "./quartz/plugins/study-material"
 import { FlashcardDecks } from "./quartz/plugins/flashcard-decks"
@@ -53,5 +54,6 @@ export const layout = await loadQuartzLayout({
   defaults: {
     beforeBody: [StudyBreadcrumbs, ...(defaultLayout.defaults.beforeBody ?? []), StudyTools],
     left: [...(defaultLayout.defaults.left ?? []), StudyExplorer],
+    afterBody: [...(defaultLayout.defaults.afterBody ?? []), StudyPager],
   },
 })
