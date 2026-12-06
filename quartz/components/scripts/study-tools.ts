@@ -399,15 +399,69 @@ function refreshToolbars() {
   }
 }
 
-function setupStudyTools() {
-  for (const bar of document.querySelectorAll<HTMLElement>(".study-tools")) {
-    // Show the bar under the note's own heading when the page has one.
-    const heading = document.querySelector("article .note-heading")
-    const anchor = heading?.closest(".el-h1") ?? heading
-    if (anchor && bar.previousElementSibling !== anchor) anchor.after(bar)
+const DESKTOP = "(min-width: 1200px)"
+const MOBILE = "(max-width: 800px)"
+const CARDS_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/></svg>'
 
+/** Breadcrumbs become the sticky top line of the page column. */
+function pinBreadcrumbs() {
+  const crumbs = document.querySelector<HTMLElement>(".study-breadcrumbs")
+  const center = document.querySelector<HTMLElement>("#quartz-body > .center")
+  if (crumbs && center && crumbs.parentElement !== center) center.prepend(crumbs)
+}
+
+/** On phones the top bar is sticky; the breadcrumbs stick right under it. */
+function measureTopBar() {
+  const bar = document.querySelector<HTMLElement>("#quartz-body > .sidebar.left")
+  const height = bar && window.matchMedia(MOBILE).matches ? bar.offsetHeight : 0
+  document.documentElement.style.setProperty("--top-bar-h", height + "px")
+}
+
+/** A cards button in the top bar / left toolbar, next to search and the theme switch. */
+function addRailButton(course: string, page: string) {
+  const toolbar = document.querySelector<HTMLElement>(
+    "#quartz-body > .sidebar.left .flex-component",
+  )
+  if (!toolbar || toolbar.querySelector(".study-rail-cards")) return
+  const button = document.createElement("button")
+  button.type = "button"
+  button.className = "study-rail-cards"
+  button.setAttribute("aria-label", "Карточки")
+  button.title = "Карточки"
+  button.innerHTML = CARDS_ICON
+  button.addEventListener("click", () => openTrainer(course, page, "course"))
+  toolbar.append(button)
+}
+
+/** Desktop: the toolbar lives in the right column as a study panel; elsewhere under the H1. */
+function placeToolbar(bar: HTMLElement) {
+  const right = document.querySelector<HTMLElement>("#quartz-body > .sidebar.right")
+  if (window.matchMedia(DESKTOP).matches && right) {
+    let panel = right.querySelector<HTMLElement>(":scope > .study-panel")
+    if (!panel) {
+      panel = document.createElement("section")
+      panel.className = "study-panel"
+      const title = document.createElement("h3")
+      title.textContent = "Занятие"
+      panel.append(title)
+      right.prepend(panel)
+    }
+    if (bar.parentElement !== panel) panel.append(bar)
+    return
+  }
+  const heading = document.querySelector("article .note-heading")
+  const anchor = heading?.closest(".el-h1") ?? heading
+  if (anchor && bar.previousElementSibling !== anchor) anchor.after(bar)
+}
+
+function setupStudyTools() {
+  pinBreadcrumbs()
+  for (const bar of document.querySelectorAll<HTMLElement>(".study-tools")) {
+    placeToolbar(bar)
     const course = bar.dataset.course
     const page = bar.dataset.page ?? ""
+    if (course) addRailButton(course, page)
     for (const button of bar.querySelectorAll<HTMLButtonElement>(".study-tools-deck")) {
       const open = () =>
         course && openTrainer(course, page, button.dataset.scope === "page" ? "page" : "course")
@@ -427,6 +481,8 @@ function setupStudyTools() {
   }
   applySelfCheck(load(SELF_CHECK_KEY) === "1")
   refreshToolbars()
+  measureTopBar()
 }
 
 document.addEventListener("nav", setupStudyTools)
+window.addEventListener("resize", measureTopBar)
