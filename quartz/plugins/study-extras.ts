@@ -320,7 +320,7 @@ export function markHubTiles(tree: Root, file: VFile) {
       if (isList && !nested) {
         const items = child.children.filter((c): c is Element => isElement(c) && c.tagName === "li")
         const leads = items.map(leadLink)
-        if (items.length >= 2 && leads.every(Boolean)) {
+        if (items.length >= (coursePage ? 1 : 2) && leads.every(Boolean)) {
           child.properties.className = [...classesOf(child), "study-tiles"]
           let number = Number(child.properties.start ?? 1)
           items.forEach((item, i) => {

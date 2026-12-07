@@ -25,26 +25,25 @@ const svg = (markup: string) => {
 
 type Stroke = [number, number, number, number]
 const LETTERS: Record<string, Stroke[]> = {
+  // Ф: a stem and two triangles on its sides.
   Ф: [
-    [30, 6, 30, 74],
-    [30, 20, 11, 27],
-    [11, 27, 11, 47],
-    [11, 47, 30, 55],
-    [30, 20, 49, 27],
-    [49, 27, 49, 47],
-    [49, 47, 30, 55],
+    [30, 4, 30, 76],
+    [30, 18, 8, 38],
+    [8, 38, 30, 58],
+    [30, 18, 52, 38],
+    [52, 38, 30, 58],
   ],
   И: [
     [10, 8, 10, 72],
     [50, 8, 50, 72],
     [50, 10, 11, 70],
   ],
+  // З: sharp angles only.
   З: [
-    [12, 10, 47, 10],
-    [47, 10, 27, 38],
-    [27, 38, 48, 44],
-    [48, 44, 40, 70],
-    [40, 70, 11, 70],
+    [10, 9, 48, 9],
+    [48, 9, 24, 38],
+    [24, 38, 50, 52],
+    [50, 52, 12, 71],
   ],
   К: [
     [11, 8, 11, 72],
@@ -94,32 +93,64 @@ function carvedTitle(word: string) {
 
 // ---------- the home page ----------
 
-function crumble(target: HTMLAnchorElement, tablets: HTMLElement[]) {
+/** Jittered grid of shards, so every tablet breaks along its own lines. */
+function shardShapes(cols = 3, rows = 4) {
+  const pts: [number, number][][] = []
+  for (let r = 0; r <= rows; r++) {
+    pts.push([])
+    for (let c = 0; c <= cols; c++) {
+      const edgeX = c === 0 || c === cols
+      const edgeY = r === 0 || r === rows
+      const x = (100 * c) / cols + (edgeX ? 0 : (Math.random() - 0.5) * (60 / cols))
+      const y = (100 * r) / rows + (edgeY ? 0 : (Math.random() - 0.5) * (60 / rows))
+      pts[r].push([x, y])
+    }
+  }
+  const shapes: { poly: string; cx: number; cy: number }[] = []
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const quad = [pts[r][c], pts[r][c + 1], pts[r + 1][c + 1], pts[r + 1][c]]
+      const cx = quad.reduce((a, p) => a + p[0], 0) / 4
+      const cy = quad.reduce((a, p) => a + p[1], 0) / 4
+      shapes.push({
+        poly: quad.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(","),
+        cx,
+        cy,
+      })
+    }
+  return shapes
+}
+
+function crumble(target: HTMLElement, tablets: HTMLElement[]) {
   const go = () => {
-    const url = new URL(target.href)
+    const url = new URL((target as HTMLAnchorElement).href)
     const spa = (window as unknown as { spaNavigate?: (u: URL) => void }).spaNavigate
     if (spa) spa(url)
     else window.location.href = url.toString()
   }
   if (reducedMotion()) return go()
 
-  // Irregular shards (polygons in %), reused for every tablet.
-  const shards = [
-    "0 0,46% 0,38% 30%,0 41%",
-    "46% 0,100% 0,100% 26%,61% 37%,38% 30%",
-    "0 41%,38% 30%,61% 37%,52% 66%,0 72%",
-    "61% 37%,100% 26%,100% 63%,52% 66%",
-    "0 72%,52% 66%,47% 100%,0 100%",
-    "52% 66%,100% 63%,100% 100%,47% 100%",
-  ]
   const layer = document.createElement("div")
   layer.className = "home-fall"
   document.documentElement.append(layer)
+  const root = getComputedStyle(document.documentElement)
+  const sand = root.getPropertyValue("--home-sand").trim() || "#d9a066"
+  const veil = root.getPropertyValue("--home-dust").trim() || "#e3c39a"
 
   tablets.forEach((tablet, t) => {
     const rect = tablet.getBoundingClientRect()
-    const first = tablet.contains(target) ? 0 : 120 + t * 70
-    for (const shape of shards) {
+    // The tablet you pressed cracks first, the others a moment later.
+    const start = tablet === target ? 0 : 90 + t * 55
+    tablet.animate(
+      [
+        { transform: "translate(0,0)" },
+        { transform: "translate(-2px,1px)" },
+        { transform: "translate(2px,-1px)" },
+        { transform: "translate(0,0)" },
+      ],
+      { duration: 120, delay: start },
+    )
+    for (const { poly, cx, cy } of shardShapes()) {
       const piece = tablet.cloneNode(true) as HTMLElement
       piece.classList.add("home-shard")
       Object.assign(piece.style, {
@@ -127,71 +158,106 @@ function crumble(target: HTMLAnchorElement, tablets: HTMLElement[]) {
         top: rect.top + "px",
         width: rect.width + "px",
         height: rect.height + "px",
-        clipPath: `polygon(${shape})`,
+        clipPath: `polygon(${poly})`,
+        transformOrigin: `${cx}% ${cy}%`,
       })
       layer.append(piece)
-      const dx = (Math.random() - 0.5) * 120
-      const dy = 380 + Math.random() * 420
-      const rot = (Math.random() - 0.5) * 70
+      // Lower pieces go first; pieces drift away from the middle and tumble.
+      const spread = (cx - 50) / 50
+      const dx = spread * (30 + Math.random() * 60) + (Math.random() - 0.5) * 20
+      const dy = window.innerHeight - rect.top + 80 + Math.random() * 120
+      const rot = (spread || Math.random() - 0.5) * (25 + Math.random() * 50)
       piece.animate(
         [
           { transform: "translate(0,0) rotate(0)", opacity: 1 },
           {
-            transform: `translate(${dx * 0.15}px, -6px) rotate(${rot * 0.1}deg)`,
+            transform: `translate(${dx * 0.06}px, 3px) rotate(${rot * 0.05}deg)`,
             opacity: 1,
-            offset: 0.12,
+            offset: 0.14,
           },
-          { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg)`, opacity: 0 },
+          { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg)`, opacity: 0.85 },
         ],
         {
-          duration: 900 + Math.random() * 400,
-          delay: first + Math.random() * 120,
-          easing: "cubic-bezier(.45,0,.85,.55)",
+          duration: 620 + Math.random() * 260,
+          delay: start + 110 + (100 - cy) * 1.6 + Math.random() * 60,
+          easing: "cubic-bezier(.55,0,1,.45)",
           fill: "forwards",
         },
       )
     }
-    tablet.style.visibility = "hidden"
+    window.setTimeout(() => (tablet.style.visibility = "hidden"), start + 115)
   })
   document
     .querySelector(".home-title")
-    ?.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-12px)" }], {
-      duration: 600,
-      delay: 300,
+    ?.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px)" }], {
+      duration: 420,
+      delay: 200,
       fill: "forwards",
     })
 
-  // Clay dust rises and fills the screen, then settles on the course page.
+  // Sand dust: fine ginger grains and soft clouds rising where the tablets broke.
   const dust = document.createElement("div")
   dust.className = "home-dust"
-  for (let i = 0; i < 46; i++) {
-    const mote = document.createElement("span")
-    const size = 3 + Math.random() * 9
-    Object.assign(mote.style, {
-      left: Math.random() * 100 + "%",
-      top: 40 + Math.random() * 60 + "%",
-      width: size + "px",
-      height: size + "px",
-    })
-    dust.append(mote)
-    mote.animate(
-      [
-        { transform: "translate(0,0)", opacity: 0 },
-        { opacity: 0.8, offset: 0.3 },
-        {
-          transform: `translate(${(Math.random() - 0.5) * 160}px, ${-80 - Math.random() * 220}px)`,
-          opacity: 0,
-        },
-      ],
-      { duration: 1300 + Math.random() * 700, delay: 200 + Math.random() * 500, fill: "forwards" },
-    )
-  }
   document.documentElement.append(dust)
-  const dustColor =
-    getComputedStyle(document.documentElement).getPropertyValue("--home-dust").trim() || "#dcc6a2"
-  dust.animate([{ backgroundColor: "transparent" }, { backgroundColor: dustColor }], {
-    duration: 700,
-    delay: 650,
+  for (const tablet of tablets) {
+    const rect = tablet.getBoundingClientRect()
+    for (let i = 0; i < 4; i++) {
+      const cloud = document.createElement("span")
+      cloud.className = "home-cloud"
+      const size = 120 + Math.random() * 160
+      Object.assign(cloud.style, {
+        left: rect.left + Math.random() * rect.width - size / 2 + "px",
+        top: rect.top + rect.height * (0.5 + Math.random() * 0.5) - size / 2 + "px",
+        width: size + "px",
+        height: size + "px",
+      })
+      dust.append(cloud)
+      cloud.animate(
+        [
+          { transform: "scale(.3)", opacity: 0 },
+          { opacity: 0.75, offset: 0.35 },
+          { transform: `translate(${(Math.random() - 0.5) * 80}px, -60px) scale(1.4)`, opacity: 0 },
+        ],
+        {
+          duration: 1100 + Math.random() * 300,
+          delay: 180 + Math.random() * 250,
+          fill: "forwards",
+        },
+      )
+    }
+    for (let i = 0; i < 70; i++) {
+      const grain = document.createElement("span")
+      grain.className = "home-grain"
+      const size = 1 + Math.random() * 2.6
+      Object.assign(grain.style, {
+        left: rect.left + Math.random() * rect.width + "px",
+        top: rect.top + Math.random() * rect.height + "px",
+        width: size + "px",
+        height: size * (0.6 + Math.random() * 0.8) + "px",
+        background: sand,
+      })
+      dust.append(grain)
+      grain.animate(
+        [
+          { transform: "translate(0,0)", opacity: 0 },
+          { opacity: 0.9, offset: 0.15 },
+          {
+            transform: `translate(${(Math.random() - 0.5) * 140}px, ${40 + Math.random() * 240}px)`,
+            opacity: 0,
+          },
+        ],
+        {
+          duration: 700 + Math.random() * 500,
+          delay: 150 + Math.random() * 300,
+          easing: "cubic-bezier(.3,.1,.7,1)",
+          fill: "forwards",
+        },
+      )
+    }
+  }
+  dust.animate([{ backgroundColor: "transparent" }, { backgroundColor: veil }], {
+    duration: 450,
+    delay: 600,
     fill: "forwards",
   })
 
@@ -200,14 +266,14 @@ function crumble(target: HTMLAnchorElement, tablets: HTMLElement[]) {
     const settle = () => {
       document.removeEventListener("nav", settle)
       const fade = dust.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 700,
+        duration: 550,
         fill: "forwards",
       })
       fade.onfinish = () => dust.remove()
     }
     document.addEventListener("nav", settle)
     go()
-  }, 1350)
+  }, 1050)
 }
 
 function setupHome() {
@@ -372,7 +438,7 @@ function setupCourse() {
 
 // ---------- the stone man in the page contents ----------
 
-const STONE_MAN = `<svg viewBox="0 0 20 24" width="16" height="19" aria-hidden="true"><g class="sm-body"><ellipse cx="10" cy="13" rx="6.5" ry="6"/><circle cx="10" cy="5" r="3.6"/></g><circle class="sm-eye" cx="11.3" cy="4.6" r=".8"/><path class="sm-legs" d="M7 18.5l-1.5 4M13 18.5l1.5 4"/></svg>`
+const STONE_MAN = `<svg viewBox="0 0 26 32" width="20" height="25" aria-hidden="true"><g class="sm-legs"><path d="M10 24.5v5.5M16 24.5v5.5"/><path d="M5.5 17.5l-3 3.5M20.5 17.5l3 2.5"/></g><path class="sm-rock" d="M13 2.2l8.6 4.6 2.2 9-5.4 8.4H7.6L2.2 16l2.6-9.2z"/><path class="sm-face-light" d="M13 2.2l8.6 4.6-5 4.4-7.8-.6-4-3.8z"/><path class="sm-face-dark" d="M21.6 6.8l2.2 9-5.4 8.4-1.8-13z"/><circle class="sm-eye" cx="10.4" cy="14.6" r="1.1"/><circle class="sm-eye" cx="15.6" cy="14.6" r="1.1"/><path class="sm-mouth" d="M11.2 18c1 .9 2.6.9 3.6 0"/><circle class="sm-cheek" cx="8.6" cy="17" r="1"/><circle class="sm-cheek" cx="17.4" cy="17" r="1"/></svg>`
 
 let stopMarker: (() => void) | null = null
 function setupTocMarker() {
@@ -417,6 +483,23 @@ function setupTocMarker() {
   update()
 }
 
+// ---------- scrolls: a rolled-up theorem or proof opens on a click anywhere ----------
+
+function setupScrolls() {
+  const scrolls = document.querySelectorAll<HTMLElement>(
+    'article .callout.is-collapsible:is([data-callout="theorem"], [data-callout="proof"])',
+  )
+  for (const scroll of scrolls) {
+    const open = (event: Event) => {
+      if (!scroll.classList.contains("is-collapsed")) return
+      if ((event.target as HTMLElement).closest(".callout-title")) return
+      scroll.querySelector<HTMLElement>(":scope > .callout-title")?.click()
+    }
+    scroll.addEventListener("click", open)
+    window.addCleanup?.(() => scroll.removeEventListener("click", open))
+  }
+}
+
 // ---------- page kinds ----------
 
 function setupPage() {
@@ -429,6 +512,7 @@ function setupPage() {
   document.body.classList.toggle("is-note", note)
   if (home) setupHome()
   if (course) setupCourse()
+  setupScrolls()
   if (note) setupTocMarker()
   else {
     stopMarker?.()

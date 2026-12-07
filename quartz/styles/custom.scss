@@ -2070,3 +2070,322 @@ body[data-slug="index"] {
     opacity: 0.75;
   }
 }
+
+// ===================== Правки 6 =====================
+
+// ---------- wider page: columns closer to the window edges ----------
+
+.page {
+  max-width: none;
+}
+
+.page > #quartz-body {
+  @media all and ($desktop) {
+    grid-template-columns: minmax(17rem, 19rem) minmax(0, 46rem) minmax(15rem, 18rem);
+    justify-content: space-between;
+    padding-inline: 1.5rem;
+  }
+
+  body[data-slug^="курс-"] & {
+    @media all and ($desktop) {
+      grid-template-columns: minmax(17rem, 19rem) minmax(0, 44rem) minmax(18rem, 21rem);
+    }
+  }
+}
+
+// ---------- exam form fits its panel ----------
+
+.exam-widget,
+.exam-form {
+  min-width: 0;
+
+  > *,
+  select,
+  input,
+  button {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+// ---------- course page: carved dividers between disciplines ----------
+
+body[data-slug^="курс-"] article hr {
+  position: relative;
+  height: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--dark) 30%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--light) 60%, transparent);
+  margin: 2.4rem 0 1.6rem;
+  overflow: visible;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -6px;
+    width: 10px;
+    height: 10px;
+    background: var(--stone-mute);
+    transform: translateX(-50%) rotate(45deg);
+    box-shadow: 0 0 0 4px var(--light);
+  }
+}
+
+// ---------- the stone man: a faceted clay pebble with a face ----------
+
+.toc-stone-man {
+  left: -0.25rem;
+
+  .sm-rock {
+    fill: #b48a60;
+    stroke: #6e4e31;
+    stroke-width: 0.9;
+    stroke-linejoin: round;
+  }
+  .sm-face-light {
+    fill: #cfa77b;
+  }
+  .sm-face-dark {
+    fill: #8f6a46;
+  }
+  .sm-eye {
+    fill: #2d1d10;
+  }
+  .sm-mouth {
+    fill: none;
+    stroke: #2d1d10;
+    stroke-width: 0.9;
+    stroke-linecap: round;
+  }
+  .sm-cheek {
+    fill: #d98c76;
+    opacity: 0.7;
+  }
+  .sm-legs {
+    stroke: #6e4e31;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    fill: none;
+  }
+}
+
+.toc-content.has-stone-man {
+  padding-inline-start: 1.6rem;
+}
+
+// ---------- scrolls: paper and thick decorated rollers ----------
+
+:root:root {
+  --scroll-rod:
+    radial-gradient(
+      ellipse 0.55rem 0.62rem at 0.55rem 50%,
+      #4a2e19 0 60%,
+      #2b1a0d 61% 96%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 0.55rem 0.62rem at calc(100% - 0.55rem) 50%,
+      #4a2e19 0 60%,
+      #2b1a0d 61% 96%,
+      transparent 100%
+    ),
+    linear-gradient(
+        90deg,
+        transparent 1rem,
+        #c8a24e 1rem 1.35rem,
+        transparent 1.35rem calc(100% - 1.35rem),
+        #c8a24e calc(100% - 1.35rem) calc(100% - 1rem),
+        transparent calc(100% - 1rem)
+      )
+      center / 100% 100% no-repeat,
+    linear-gradient(to bottom, #6d4b2e, #c9a275 28%, #e2c59a 40%, #a37c53 68%, #4f3420) center /
+      calc(100% - 1.6rem) 100% no-repeat;
+  --scroll-paper:
+    radial-gradient(ellipse at 18% 28%, rgba(165, 112, 48, 0.13), transparent 42%),
+    radial-gradient(ellipse at 82% 74%, rgba(150, 100, 40, 0.14), transparent 46%),
+    radial-gradient(circle at 63% 16%, rgba(120, 80, 30, 0.07), transparent 22%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .16 0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23p%29'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, #dcc497, #efe0bf 7%, #f3e6c9 50%, #efe0bf 93%, #dcc497);
+}
+
+@mixin scroll-rods($h: 1.25rem) {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    left: -0.95rem;
+    right: -0.95rem;
+    height: $h;
+    border-radius: 0.3rem;
+    background: var(--scroll-rod);
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
+    pointer-events: none;
+  }
+
+  &::before {
+    top: calc($h / -2);
+  }
+
+  &::after {
+    bottom: calc($h / -2);
+  }
+}
+
+// Theorems and proofs: a scroll; folded, it rolls up to just its label.
+.callout.callout:is([data-callout="theorem"], [data-callout="proof"]) {
+  --color: #7b4a26;
+  --stone-ink: #3a2a1b;
+  --chip-face: #e8d7b4;
+  --chip-rim: #b59b78;
+  position: relative;
+  overflow: visible;
+  margin: 2rem 1rem;
+  padding: 0.55rem 1.4rem 0.6rem;
+  color: #2e2417;
+  border: 0;
+  border-radius: 0;
+  background: var(--scroll-paper);
+  box-shadow: 0 3px 8px rgba(60, 40, 20, 0.2);
+  @include scroll-rods;
+
+  .katex {
+    color: inherit;
+  }
+
+  > .callout-title {
+    justify-content: center;
+    padding: 0.35rem 0 0.2rem;
+
+    .callout-title-inner {
+      color: var(--color);
+    }
+
+    .fold-callout-icon {
+      background-color: var(--color);
+    }
+  }
+
+  > .callout-content > :last-child {
+    margin-bottom: 0.4rem;
+  }
+
+  &.is-collapsed {
+    margin-block: 1.4rem;
+    padding-block: 0.05rem;
+    cursor: pointer;
+
+    > .callout-title {
+      padding-block: 0.1rem;
+    }
+  }
+}
+
+.callout.callout[data-callout="proof"] {
+  --color: #6a5a44;
+}
+
+// ---------- the card's papyrus: same paper and rollers ----------
+
+.fc-papyrus {
+  background: var(--scroll-paper);
+  margin: 1.6rem 1rem 1.6rem;
+  padding: 1rem 1.5rem 0.7rem;
+  @include scroll-rods(1.15rem);
+}
+
+// ---------- home: bigger textured clay tablets, title higher ----------
+
+:root:root {
+  --tablet-clay: #c59a63;
+  --tablet-ink: #6a4423;
+  --home-sand: #d39a5c;
+  --home-sand-cloud: rgba(222, 170, 110, 0.55);
+  --home-dust: #e8cba3;
+  --clay-relief: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='r' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' seed='7'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='2.2'%3E%3CfeDistantLight azimuth='225' elevation='52'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23r%29'/%3E%3C/svg%3E");
+}
+
+:root[saved-theme="dark"] {
+  --tablet-clay: #7b5a38;
+  --tablet-ink: #3b2412;
+  --home-sand: #a8723f;
+  --home-sand-cloud: rgba(150, 100, 55, 0.5);
+  --home-dust: #2f231a;
+}
+
+.home-stage {
+  justify-content: flex-start;
+  padding-top: 5vh;
+  gap: 3.5vh;
+}
+
+.home-title {
+  width: min(480px, 70vw);
+}
+
+.home-tablets {
+  filter: none;
+  gap: clamp(1rem, 2.6vw, 2.4rem);
+}
+
+.home-tablet {
+  height: clamp(14rem, 62vh, 36rem);
+  width: auto;
+  aspect-ratio: 2 / 3;
+  border: 0;
+  border-image: none;
+  border-radius: 22px 27px 24px 29px / 27px 22px 29px 24px;
+  color: var(--tablet-ink);
+  background-color: var(--tablet-clay);
+  background-image:
+    var(--clay-relief),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(10% - 3px),
+      rgba(70, 40, 15, 0.22) calc(10% - 3px) calc(10% - 1px),
+      rgba(255, 232, 196, 0.16) calc(10% - 1px) 10%
+    );
+  background-size:
+    220px 220px,
+    100% 100%;
+  background-blend-mode: multiply, normal;
+  box-shadow:
+    inset 0 3px 4px rgba(255, 236, 205, 0.35),
+    inset 0 -10px 16px rgba(60, 35, 15, 0.38),
+    inset 0 0 0 1px rgba(60, 35, 15, 0.28),
+    0 12px 22px rgba(40, 25, 10, 0.35);
+
+  .home-numeral {
+    font-size: clamp(3.2rem, 7vw, 5.4rem);
+    // Pressed into wet clay: dark letters, a light lip below, a shadow above.
+    text-shadow:
+      0 1.5px 0 rgba(255, 228, 190, 0.5),
+      0 -1px 1px rgba(30, 15, 5, 0.55);
+  }
+
+  .home-label {
+    color: var(--tablet-ink);
+    opacity: 0.75;
+  }
+
+  @media all and ($mobile) {
+    width: 100%;
+    height: 7.5rem;
+    aspect-ratio: auto;
+  }
+}
+
+.home-dust {
+  .home-cloud {
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--home-sand-cloud) 0, transparent 68%);
+    filter: blur(8px);
+  }
+
+  .home-grain {
+    border-radius: 35%;
+    filter: none;
+  }
+}

@@ -347,7 +347,11 @@ async function main() {
       const course = Math.ceil(semester / 2) - 1
       if (course < 0 || course > 3) continue
       if (course === 0 && /^## Физика/.test(discipline)) continue
-      const body = part.replace(/^-{3,}\s*$/gm, "").trim()
+      // Семестр и так ясен из курса: строку «### N семестр» на странице курса не показываем.
+      const body = part
+        .replace(/^-{3,}\s*$/gm, "")
+        .replace(/^### \d+ семестр.*$/m, "")
+        .trim()
       const list = perCourse[course]
       const last = list[list.length - 1]
       if (last?.discipline === discipline) last.parts.push(body)
@@ -363,11 +367,12 @@ async function main() {
       "",
     ]
     if (!list.length) lines.push("*Здесь пока пусто: материалы этого курса ещё впереди.*", "")
-    for (const { discipline, intro, parts } of list) {
+    list.forEach(({ discipline, intro, parts }, n) => {
+      if (n > 0) lines.push("---", "")
       lines.push(discipline, "")
       if (intro) lines.push(intro, "")
       for (const part of parts) lines.push(part, "")
-    }
+    })
     setFile(`курс-${i + 1}.md`, Buffer.from(lines.join("\n")))
   })
 

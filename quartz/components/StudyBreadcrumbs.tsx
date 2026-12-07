@@ -34,7 +34,8 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
     crumbs.push({ title, href })
   }
 
-  add("Главная", "index")
+  // «Главная» ведёт на страницу своего курса; к табличкам курсов — со страницы курса.
+  let home = "index"
   if (parts[0] === "материал") {
     let hubSlug: string = current
     for (let i = folder.length; i > 0; i--) {
@@ -48,12 +49,10 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
       catalog.hubHomes.get(hubSlug) ??
       catalog.hubHomes.get(current) ??
       catalog.courseSections.get(parts.slice(0, 2).join("/"))
-    if (courseSection) {
-      const coursePage = catalog.notes.get(courseSection.page)
-      add(String(coursePage?.frontmatter?.title ?? "Курс"), courseSection.page)
-      add(names[1], courseSection.page, courseSection.section)
-    }
-  }
+    if (courseSection) home = courseSection.page
+    add("Главная", home)
+    if (courseSection) add(names[1], courseSection.page, courseSection.section)
+  } else add("Главная", home)
   for (let i = 0; i < folder.length; i++) {
     const section = folder.slice(0, i + 1).join("/")
     const editorialHub = catalog.routes.get(section)
