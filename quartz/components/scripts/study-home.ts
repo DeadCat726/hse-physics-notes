@@ -21,76 +21,6 @@ const svg = (markup: string) => {
   return box.firstElementChild as SVGElement
 }
 
-// ---------- "ФИЗИКА" cut into clay with wedges ----------
-
-type Stroke = [number, number, number, number]
-const LETTERS: Record<string, Stroke[]> = {
-  // Ф: a stem and two triangles on its sides.
-  Ф: [
-    [30, 4, 30, 76],
-    [30, 18, 8, 38],
-    [8, 38, 30, 58],
-    [30, 18, 52, 38],
-    [52, 38, 30, 58],
-  ],
-  И: [
-    [10, 8, 10, 72],
-    [50, 8, 50, 72],
-    [50, 10, 11, 70],
-  ],
-  // З: sharp angles only.
-  З: [
-    [10, 9, 48, 9],
-    [48, 9, 24, 38],
-    [24, 38, 50, 52],
-    [50, 52, 12, 71],
-  ],
-  К: [
-    [11, 8, 11, 72],
-    [48, 8, 13, 40],
-    [13, 40, 49, 72],
-  ],
-  А: [
-    [30, 6, 9, 72],
-    [30, 6, 51, 72],
-    [17, 48, 43, 48],
-  ],
-}
-
-function wedge([x1, y1, x2, y2]: Stroke, w = 5.2) {
-  const len = Math.hypot(x2 - x1, y2 - y1) || 1
-  const dx = (x2 - x1) / len
-  const dy = (y2 - y1) / len
-  const nx = -dy
-  const ny = dx
-  const p = (x: number, y: number) => `${x.toFixed(1)},${y.toFixed(1)}`
-  return [
-    p(x1 - dx * w * 0.9, y1 - dy * w * 0.9),
-    p(x1 + nx * w, y1 + ny * w),
-    p(x2 + nx * 1, y2 + ny * 1),
-    p(x2 - nx * 1, y2 - ny * 1),
-    p(x1 - nx * w, y1 - ny * w),
-  ].join(" ")
-}
-
-function carvedTitle(word: string) {
-  const step = 66
-  const width = word.length * step
-  const shapes = [...word]
-    .map((letter, i) =>
-      (LETTERS[letter] ?? [])
-        .map((stroke) => {
-          const shifted: Stroke = [stroke[0] + i * step, stroke[1], stroke[2] + i * step, stroke[3]]
-          return `<polygon class="cut-light" transform="translate(1.4 1.6)" points="${wedge(shifted)}"/><polygon class="cut" points="${wedge(shifted)}"/>`
-        })
-        .join(""),
-    )
-    .join("")
-  return svg(
-    `<svg class="home-title" viewBox="-6 0 ${width + 6} 82" role="img" aria-label="${word}">${shapes}</svg>`,
-  )
-}
-
 // ---------- the home page ----------
 
 /** Jittered grid of shards, so every tablet breaks along its own lines. */
@@ -283,23 +213,42 @@ function setupHome() {
   if (links.length < 4) return
   const stage = document.createElement("div")
   stage.className = "home-stage"
-  stage.append(carvedTitle("ФИЗИКА"))
+  // Pictures: a light and a dark version, upright tablets and, for phones, strips.
+  const depth = (document.body.dataset.slug ?? "").split("/").length - 1
+  const base = (depth > 0 ? "../".repeat(depth) : "./") + "static/home/"
+  const picture = (file: string, className: string, alt = "") => {
+    const img = document.createElement("img")
+    img.src = base + file
+    img.className = className
+    img.alt = alt
+    img.decoding = "async"
+    img.draggable = false
+    return img
+  }
+  const title = document.createElement("h1")
+  title.className = "home-title"
+  title.append(
+    picture("title-light.webp", "for-light", "Физика"),
+    picture("title-dark.webp", "for-dark", "Физика"),
+  )
+  stage.append(title)
   const row = document.createElement("nav")
   row.className = "home-tablets"
   row.setAttribute("aria-label", "Курсы")
   const tablets: HTMLElement[] = []
-  for (const link of links.slice(0, 4)) {
+  links.slice(0, 4).forEach((link, i) => {
     const tablet = document.createElement("a")
     tablet.className = "home-tablet"
     tablet.href = link.href
     tablet.dataset.noPopover = "true"
-    const numeral = document.createElement("span")
-    numeral.className = "home-numeral"
-    numeral.textContent = link.textContent?.trim() ?? ""
-    const label = document.createElement("span")
-    label.className = "home-label"
-    label.textContent = "курс"
-    tablet.append(numeral, label)
+    tablet.setAttribute("aria-label", `${link.textContent?.trim() ?? i + 1} курс`)
+    const n = i + 1
+    tablet.append(
+      picture(`tablet-v-light-${n}.webp`, "upright for-light"),
+      picture(`tablet-v-dark-${n}.webp`, "upright for-dark"),
+      picture(`tablet-h-light-${n}.webp`, "strip for-light"),
+      picture(`tablet-h-dark-${n}.webp`, "strip for-dark"),
+    )
     tablet.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey) return
       event.preventDefault()
@@ -308,7 +257,7 @@ function setupHome() {
     })
     tablets.push(tablet)
     row.append(tablet)
-  }
+  })
   stage.append(row)
   article.prepend(stage)
 }
@@ -438,7 +387,40 @@ function setupCourse() {
 
 // ---------- the stone man in the page contents ----------
 
-const STONE_MAN = `<svg viewBox="0 0 26 32" width="20" height="25" aria-hidden="true"><g class="sm-legs"><path d="M10 24.5v5.5M16 24.5v5.5"/><path d="M5.5 17.5l-3 3.5M20.5 17.5l3 2.5"/></g><path class="sm-rock" d="M13 2.2l8.6 4.6 2.2 9-5.4 8.4H7.6L2.2 16l2.6-9.2z"/><path class="sm-face-light" d="M13 2.2l8.6 4.6-5 4.4-7.8-.6-4-3.8z"/><path class="sm-face-dark" d="M21.6 6.8l2.2 9-5.4 8.4-1.8-13z"/><circle class="sm-eye" cx="10.4" cy="14.6" r="1.1"/><circle class="sm-eye" cx="15.6" cy="14.6" r="1.1"/><path class="sm-mouth" d="M11.2 18c1 .9 2.6.9 3.6 0"/><circle class="sm-cheek" cx="8.6" cy="17" r="1"/><circle class="sm-cheek" cx="17.4" cy="17" r="1"/></svg>`
+// A little pixel stone: spiky top, a pale face, rosy cheeks, stubby feet.
+const STONE_PIXELS = [
+  "......l..l.l....",
+  ".....lbllblbl...",
+  "...obbbbbbbbbo..",
+  "..obllbbbbbbbBo.",
+  "..oblffffffffBo.",
+  ".oobbffffffffBoo",
+  "obbbbfeffffefBBo",
+  "obbbbfeffffefBBo",
+  ".oobbpffffffpBoo",
+  "..obbffffffffBo.",
+  "..obbbbbbbbbBBo.",
+  "..oBBbbbbbbBBBo.",
+  "...oBBo..oBBo...",
+  "....oo....oo....",
+]
+const STONE_COLOURS: Record<string, string> = {
+  o: "#4b3a2a",
+  b: "#a08b6b",
+  B: "#7f6c52",
+  l: "#c4b08c",
+  f: "#f2e7d4",
+  e: "#1d1510",
+  p: "#eaa0a0",
+}
+const STONE_MAN = `<svg viewBox="0 0 16 14" width="24" height="21" shape-rendering="crispEdges" aria-hidden="true">${STONE_PIXELS.flatMap(
+  (row, y) =>
+    [...row].map((c, x) =>
+      STONE_COLOURS[c]
+        ? `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${STONE_COLOURS[c]}"/>`
+        : "",
+    ),
+).join("")}</svg>`
 
 let stopMarker: (() => void) | null = null
 function setupTocMarker() {
@@ -490,6 +472,32 @@ function setupScrolls() {
     'article .callout.is-collapsible:is([data-callout="theorem"], [data-callout="proof"])',
   )
   for (const scroll of scrolls) {
+    // Unroll and roll up smoothly, like the papyrus of the cards.
+    const content = scroll.querySelector<HTMLElement>(":scope > .callout-content")
+    let folded = scroll.classList.contains("is-collapsed")
+    const watcher = new MutationObserver(() => {
+      const now = scroll.classList.contains("is-collapsed")
+      if (!content || now === folded || reducedMotion()) {
+        folded = now
+        return
+      }
+      folded = now
+      const full = content.scrollHeight
+      content.animate(
+        now
+          ? [
+              { height: full + "px", opacity: 1 },
+              { height: "0px", opacity: 0 },
+            ]
+          : [
+              { height: "0px", opacity: 0 },
+              { height: full + "px", opacity: 1 },
+            ],
+        { duration: 450, easing: "cubic-bezier(.25,.8,.3,1)" },
+      )
+    })
+    watcher.observe(scroll, { attributes: true, attributeFilter: ["class"] })
+    window.addCleanup?.(() => watcher.disconnect())
     const open = (event: Event) => {
       if (!scroll.classList.contains("is-collapsed")) return
       if ((event.target as HTMLElement).closest(".callout-title")) return

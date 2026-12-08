@@ -6,6 +6,7 @@ import { studyCatalog, type StudyLink } from "./study-catalog"
 import {
   collectFlashcards,
   markHubTiles,
+  nestProofs,
   openStatements,
   retitle,
   tidyNoteHeader,
@@ -169,6 +170,7 @@ export const StudyMaterial: QuartzTransformerPluginInstance = {
         markTicketLists(tree, file)
         collectStudyLinks(tree, file)
         collectFlashcards(tree, file)
+        nestProofs(tree)
         openStatements(tree, file)
         tidyNoteHeader(tree, file)
         markHubTiles(tree, file)

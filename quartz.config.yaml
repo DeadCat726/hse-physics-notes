@@ -19,8 +19,8 @@ configuration:
       code: PT Mono
     colors:
       lightMode:
-        light: "#fbf8f1"
-        lightgray: "#e3dccd"
+        light: "#f4ecdd"
+        lightgray: "#e0d4bf"
         gray: "#857a69"
         darkgray: "#302a22"
         dark: "#1f1a14"

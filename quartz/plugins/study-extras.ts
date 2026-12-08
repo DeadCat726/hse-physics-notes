@@ -343,3 +343,38 @@ export function markHubTiles(tree: Root, file: VFile) {
   }
   visit(tree, false)
 }
+
+/**
+ * A proof that comes right after a theorem goes inside the theorem's scroll: opening the proof
+ * unrolls the same scroll further instead of starting a second one.
+ */
+export function nestProofs(tree: Root) {
+  const visit = (node: Root | Element) => {
+    const children = node.children as (RootContent | ElementContent)[]
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i]
+      if (!isElement(child)) continue
+      const theorem = unwrap(child)
+      if (calloutType(theorem) !== "theorem" || !hasClass(theorem, "callout")) {
+        visit(child)
+        continue
+      }
+      let j = i + 1
+      while (j < children.length && !isElement(children[j]) && textOf(children[j]).trim() === "")
+        j++
+      const next = children[j]
+      if (!next || !isElement(next)) continue
+      const proof = unwrap(next)
+      if (calloutType(proof) !== "proof" || !hasClass(proof, "callout")) continue
+      const content = theorem.children.find(
+        (c): c is Element => isElement(c) && hasClass(c, "callout-content"),
+      )
+      if (!content) continue
+      proof.properties.className = [...classesOf(proof), "scroll-proof"]
+      content.children.push(proof)
+      theorem.properties.className = [...classesOf(theorem), "has-proof"]
+      children.splice(i + 1, j - i)
+    }
+  }
+  visit(tree)
+}

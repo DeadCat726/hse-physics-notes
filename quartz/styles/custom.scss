@@ -2389,3 +2389,263 @@ body[data-slug^="курс-"] article hr {
     filter: none;
   }
 }
+
+// ===================== Правки 7 =====================
+
+// ---------- home: painted tablets and title (light and dark versions) ----------
+
+.for-dark {
+  display: none !important;
+}
+
+:root[saved-theme="dark"] {
+  .for-light {
+    display: none !important;
+  }
+  .for-dark {
+    display: block !important;
+  }
+}
+
+.home-title {
+  margin: 0;
+  width: min(520px, 74vw);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.home-tablet {
+  height: clamp(15rem, 60vh, 34rem);
+  width: auto;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 10px 14px rgba(40, 25, 10, 0.35));
+
+  img {
+    display: block;
+    height: 100%;
+    width: auto;
+    user-select: none;
+  }
+
+  .strip {
+    display: none !important;
+  }
+
+  &:hover {
+    transform: translateY(-5px);
+    filter: drop-shadow(0 16px 18px rgba(40, 25, 10, 0.4)) brightness(1.04);
+  }
+
+  &:active {
+    transform: translateY(2px);
+    filter: drop-shadow(0 6px 8px rgba(40, 25, 10, 0.35)) brightness(0.97);
+  }
+
+  @media all and ($mobile) {
+    height: auto;
+    width: 100%;
+
+    .upright {
+      display: none !important;
+    }
+
+    img.strip.for-light {
+      display: block !important;
+    }
+
+    img {
+      width: 100%;
+      height: auto;
+    }
+  }
+}
+
+:root[saved-theme="dark"] .home-tablet img.strip.for-light {
+  @media all and ($mobile) {
+    display: none !important;
+  }
+}
+
+:root[saved-theme="dark"] .home-tablet img.strip.for-dark {
+  @media all and ($mobile) {
+    display: block !important;
+  }
+}
+
+.home-tablets {
+  align-items: center;
+}
+
+// Which tablet picture shows: upright on wide screens, a strip on phones; theme decides colour.
+:root .home-tablet.home-tablet img {
+  display: none !important;
+}
+
+:root:not([saved-theme="dark"]) .home-tablet img.upright.for-light,
+:root[saved-theme="dark"] .home-tablet img.upright.for-dark {
+  display: block !important;
+}
+
+@media all and ($mobile) {
+  :root:not([saved-theme="dark"]) .home-tablet img.upright.for-light,
+  :root[saved-theme="dark"] .home-tablet img.upright.for-dark {
+    display: none !important;
+  }
+
+  :root:not([saved-theme="dark"]) .home-tablet img.strip.for-light,
+  :root[saved-theme="dark"] .home-tablet img.strip.for-dark {
+    display: block !important;
+  }
+}
+
+// ---------- scrolls: rollers from the picture (wooden knobs, gold collars) ----------
+
+.callout.callout:is([data-callout="theorem"], [data-callout="proof"]),
+.fc-papyrus {
+  &::before,
+  &::after {
+    left: -1.2rem;
+    right: -1.2rem;
+    height: 1.35rem;
+    box-sizing: border-box;
+    border-radius: 0;
+    background: none;
+    border-style: solid;
+    border-width: 0 25px 0 23px;
+    border-image: url("static/home/rod.webp") 0 51 0 46 fill / 0 25px 0 23px stretch;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
+  }
+
+  &::before {
+    top: -0.68rem;
+  }
+
+  &::after {
+    bottom: -0.68rem;
+  }
+}
+
+.callout.callout:is([data-callout="theorem"], [data-callout="proof"]) {
+  margin-inline: 1.25rem;
+}
+
+// ---------- one scroll: the proof unrolls the theorem's scroll further ----------
+
+.callout.callout.callout.scroll-proof {
+  margin: 0.8rem 0 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-top: 1px dashed rgba(120, 90, 50, 0.4);
+
+  &::before,
+  &::after {
+    content: none;
+  }
+
+  > .callout-title {
+    padding: 0.5rem 0 0.25rem;
+  }
+
+  &.is-collapsed {
+    margin-block: 0.8rem 0;
+    padding-block: 0;
+  }
+}
+
+// ---------- dark theme: dark aged paper, light ink ----------
+
+:root[saved-theme="dark"] {
+  --scroll-paper:
+    radial-gradient(ellipse at 18% 28%, rgba(0, 0, 0, 0.16), transparent 42%),
+    radial-gradient(ellipse at 82% 74%, rgba(0, 0, 0, 0.18), transparent 46%),
+    radial-gradient(circle at 63% 16%, rgba(255, 220, 170, 0.04), transparent 22%),
+    linear-gradient(90deg, #2c231a, #3a2f23 7%, #41352a 50%, #3a2f23 93%, #2c231a);
+
+  .callout.callout:is([data-callout="theorem"], [data-callout="proof"]),
+  .fc-papyrus {
+    --color: #e2b27c;
+    --stone-ink: #f0e3cd;
+    --chip-face: #55463a;
+    --chip-rim: #7a6650;
+    color: #eadcc4;
+  }
+
+  .callout.callout[data-callout="proof"] {
+    --color: #cdb594;
+  }
+
+  .callout.callout.callout.scroll-proof {
+    border-top-color: rgba(230, 200, 150, 0.25);
+  }
+
+  .fc-papyrus {
+    .fc-front {
+      color: #f5e9d4;
+    }
+
+    .fc-source {
+      color: #eaa877;
+    }
+
+    .fc-unroll > .fc-back {
+      border-top-color: rgba(230, 200, 150, 0.25);
+    }
+  }
+}
+
+// ===================== Правки 8 =====================
+
+// Rollers: the new picture has no grey shadow under it.
+.callout.callout:is([data-callout="theorem"], [data-callout="proof"]),
+.fc-papyrus {
+  &::before,
+  &::after {
+    border-width: 0 32px 0 28px;
+    border-image: url("static/home/rod.webp") 0 59 0 52 fill / 0 32px 0 28px stretch;
+  }
+}
+
+// Scrolls unroll by animating their height (script); the content stays laid out while folded.
+.callout.callout:is([data-callout="theorem"], [data-callout="proof"]) {
+  > .callout-content {
+    display: block;
+    overflow: hidden;
+  }
+
+  &.is-collapsed > .callout-content {
+    height: 0;
+
+    > * {
+      height: auto;
+      margin-top: revert;
+      margin-bottom: revert;
+      padding-top: revert;
+      padding-bottom: revert;
+    }
+  }
+}
+
+// Dark theme paper: warmer and a little lighter, like old parchment by lamplight.
+:root[saved-theme="dark"] {
+  --scroll-paper:
+    radial-gradient(ellipse at 18% 28%, rgba(255, 214, 160, 0.07), transparent 45%),
+    radial-gradient(ellipse at 82% 74%, rgba(0, 0, 0, 0.16), transparent 48%),
+    radial-gradient(circle at 60% 18%, rgba(0, 0, 0, 0.1), transparent 24%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 5px),
+    linear-gradient(90deg, #3e3124, #4f3f2e 8%, #574634 50%, #4f3f2e 92%, #3e3124);
+}
+
+// The stone man is a pixel sprite now.
+.toc-stone-man svg {
+  image-rendering: pixelated;
+}

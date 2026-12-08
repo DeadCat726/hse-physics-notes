@@ -1,5 +1,6 @@
 let explorerOpen = false
-let tocOpen = false
+// The page contents start open; after that, the last state is kept between pages.
+let tocOpen = true
 
 const explorerButton = ".explorer .desktop-explorer"
 const tocButton = ".toc .toc-header"
