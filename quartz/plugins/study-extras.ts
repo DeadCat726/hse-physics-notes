@@ -22,7 +22,7 @@ declare module "vfile" {
     flashcards: Flashcard[]
     flashcardCourse: string
     hasNoteHeading: boolean
-    hasStatements: boolean
+    hasFoldableTheorems: boolean
   }
 }
 
@@ -31,7 +31,7 @@ export const FLASHCARD_COURSES: Record<string, { key: string; title: string; kin
   матан: { key: "matan", title: "Матанализ", kinds: ["definition"] },
 }
 
-/** Callouts that hold a statement: open by default, folded in self-check mode. */
+/** Callouts that open by default. Self-check only folds collapsible theorems. */
 const STATEMENT_KINDS = new Set(["theorem", "definition"])
 const GENERIC_TITLE = /^\s*(?:\d+°\.\s*)?(?:определени[ея]|definition|формулировка)\s*$/i
 
@@ -142,7 +142,7 @@ export function retitle(file: VFile) {
 
 /**
  * Theorem and definition callouts fold in the vault (`[!theorem]-`). On the site the statement
- * is open; only proofs stay folded. Self-check mode folds statements on the client.
+ * is open; only proofs stay folded. Self-check mode folds collapsible theorems on the client.
  */
 export function openStatements(tree: Root, file: VFile) {
   const visit = (node: Root | Element) => {
@@ -150,7 +150,9 @@ export function openStatements(tree: Root, file: VFile) {
       if (!isElement(child)) continue
       const type = calloutType(child)
       if (type && STATEMENT_KINDS.has(type) && hasClass(child, "callout")) {
-        file.data.hasStatements = true
+        if (type === "theorem" && hasClass(child, "is-collapsible")) {
+          file.data.hasFoldableTheorems = true
+        }
         child.properties.className = [
           ...classesOf(child).filter((c) => c !== "is-collapsed"),
           "is-statement",
@@ -306,13 +308,14 @@ function leadLink(item: Element): Element | undefined {
 }
 
 /**
- * Hub lists (paragraphs, lectures, topics, tickets) become clay tablets: each item is a block
- * you press, with plain text instead of highlighted links. Notes with their own H1 keep lists.
+ * Hub lists become clay tablets. Unpublished entries keep their place as plain text in a tablet
+ * while the linked entries stay clickable. Notes with their own H1 keep regular lists.
  */
 export function markHubTiles(tree: Root, file: VFile) {
   const slug = file.data.slug
   const coursePage = /^курс-\d+$/.test(slug ?? "")
   if (!(slug?.startsWith("материал/") || coursePage) || file.data.hasNoteHeading) return
+  let hasTiles = false
   const visit = (node: Root | Element, nested: boolean) => {
     for (const child of node.children) {
       if (!isElement(child)) continue
@@ -320,13 +323,23 @@ export function markHubTiles(tree: Root, file: VFile) {
       if (isList && !nested) {
         const items = child.children.filter((c): c is Element => isElement(c) && c.tagName === "li")
         const leads = items.map(leadLink)
-        if (items.length >= (coursePage ? 1 : 2) && leads.every(Boolean)) {
-          child.properties.className = [...classesOf(child), "study-tiles"]
+        const linked = leads.filter(Boolean).length
+        if (coursePage ? linked > 0 && linked === items.length : linked >= 2) {
+          hasTiles = true
+          child.properties.className = [
+            ...classesOf(child),
+            "study-tiles",
+            ...(coursePage ? [] : ["study-hub-tiles"]),
+          ]
           let number = Number(child.properties.start ?? 1)
           items.forEach((item, i) => {
-            item.properties.className = [...classesOf(item), "study-tile"]
-            const link = leads[i]!
-            link.properties.className = [...classesOf(link), "study-tile-link"]
+            const link = leads[i]
+            item.properties.className = [
+              ...classesOf(item),
+              "study-tile",
+              ...(link ? [] : ["study-tile-static"]),
+            ]
+            if (link) link.properties.className = [...classesOf(link), "study-tile-link"]
             if (child.tagName === "ol")
               item.children.unshift({
                 type: "element",
@@ -342,38 +355,76 @@ export function markHubTiles(tree: Root, file: VFile) {
     }
   }
   visit(tree, false)
+  if (coursePage || !hasTiles) return
+
+  const markLinks = (node: Root | Element) => {
+    for (const child of node.children) {
+      if (!isElement(child) || /^h[1-6]$/.test(child.tagName)) continue
+      if (
+        child.tagName === "a" &&
+        hasClass(child, "internal") &&
+        !hasClass(child, "study-tile-link") &&
+        !hasClass(child, "tag-link") &&
+        child.properties.role !== "anchor"
+      ) {
+        child.properties.className = [...classesOf(child), "study-hub-link"]
+      }
+      markLinks(child)
+    }
+  }
+  markLinks(tree)
 }
 
-/**
- * A proof that comes right after a theorem goes inside the theorem's scroll: opening the proof
- * unrolls the same scroll further instead of starting a second one.
- */
+const PROOF_CONTEXT_CALLOUTS = new Set(["comment", "remark", "note", "info"])
+
+/** Place a statement, its nearby explanation, and its proof in the same scroll. */
 export function nestProofs(tree: Root) {
   const visit = (node: Root | Element) => {
     const children = node.children as (RootContent | ElementContent)[]
+    let theorem: Element | undefined
+    let theoremIndex = -1
     for (let i = 0; i < children.length; i++) {
       const child = children[i]
-      if (!isElement(child)) continue
-      const theorem = unwrap(child)
-      if (calloutType(theorem) !== "theorem" || !hasClass(theorem, "callout")) {
-        visit(child)
+      if (!isElement(child)) {
+        if (textOf(child).trim()) theorem = undefined
         continue
       }
-      let j = i + 1
-      while (j < children.length && !isElement(children[j]) && textOf(children[j]).trim() === "")
-        j++
-      const next = children[j]
-      if (!next || !isElement(next)) continue
-      const proof = unwrap(next)
-      if (calloutType(proof) !== "proof" || !hasClass(proof, "callout")) continue
-      const content = theorem.children.find(
-        (c): c is Element => isElement(c) && hasClass(c, "callout-content"),
-      )
-      if (!content) continue
-      proof.properties.className = [...classesOf(proof), "scroll-proof"]
-      content.children.push(proof)
-      theorem.properties.className = [...classesOf(theorem), "has-proof"]
-      children.splice(i + 1, j - i)
+      const block = unwrap(child)
+      const kind = hasClass(block, "callout") ? calloutType(block) : undefined
+      visit(child)
+      if (kind === "theorem") {
+        theorem = block
+        theoremIndex = i
+        continue
+      }
+      if (kind === "proof" && theorem) {
+        let content = theorem.children.find(
+          (c): c is Element => isElement(c) && hasClass(c, "callout-content"),
+        )
+        if (!content) {
+          // A theorem written entirely in its title has no content element.
+          content = {
+            type: "element",
+            tagName: "div",
+            properties: { className: ["callout-content"] },
+            children: [],
+          }
+          theorem.children.push(content)
+        }
+        block.properties.className = [...classesOf(block), "scroll-proof"]
+        if (!hasClass(theorem, "has-proof"))
+          theorem.properties.className = [...classesOf(theorem), "has-proof"]
+        // Keep Obsidian's wrappers so anchors and included content follow their blocks.
+        const group = children.splice(theoremIndex + 1, i - theoremIndex) as ElementContent[]
+        content.children.push(...group)
+        i = theoremIndex
+        continue
+      }
+
+      const context = kind
+        ? PROOF_CONTEXT_CALLOUTS.has(kind)
+        : block.tagName === "p" || block.tagName === "figure" || hasClass(block, "math-block")
+      if (!context) theorem = undefined
     }
   }
   visit(tree)

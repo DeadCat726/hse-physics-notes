@@ -19,12 +19,10 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
   const names = fileData.relativePath?.split("/") ?? parts
   const seen = new Set<string>()
   const crumbs: { title: string; href: string }[] = []
-  const add = (title: string, slug: string, anchor?: string) => {
-    const key = slug + (anchor ? "#" + anchor : "")
-    if (seen.has(key) || (slug === current && !anchor) || !ctx.allSlugs.includes(slug as FullSlug))
-      return
-    seen.add(key)
-    const href = resolveRelative(current, slug as FullSlug) + (anchor ? "#" + anchor : "")
+  const add = (title: string, slug: string) => {
+    if (seen.has(slug) || slug === current || !ctx.allSlugs.includes(slug as FullSlug)) return
+    seen.add(slug)
+    const href = resolveRelative(current, slug as FullSlug)
     // "Матан" (the course on the home page) and "Матан" (its hub): keep one crumb, the hub.
     const last = crumbs[crumbs.length - 1]
     if (last?.title === title) {
@@ -51,7 +49,6 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
       catalog.courseSections.get(parts.slice(0, 2).join("/"))
     if (courseSection) home = courseSection.page
     add("Главная", home)
-    if (courseSection) add(names[1], courseSection.page, courseSection.section)
   } else add("Главная", home)
   for (let i = 0; i < folder.length; i++) {
     const section = folder.slice(0, i + 1).join("/")

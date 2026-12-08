@@ -1437,26 +1437,42 @@ article .study-tiles {
   color: #8a4a2a;
 }
 
-// A paper button you can press.
-.fc-dialog .fc-flip {
-  background: #f3e7cc;
-  color: #4a3622;
-  border: 1px solid #c9b18a;
+:root {
+  --paper-button: #f3e7cc;
+  --paper-button-ink: #4a3622;
+  --paper-button-edge: #c9b18a;
+  --paper-button-hover: #f7eed9;
+  --paper-button-shadow: #b99d70;
+}
+
+:root[saved-theme="dark"] {
+  --paper-button: #46382c;
+  --paper-button-ink: #f0e2ca;
+  --paper-button-edge: #79624a;
+  --paper-button-hover: #554435;
+  --paper-button-shadow: #231b14;
+}
+
+.fc-dialog .fc-flip,
+.exam-form button {
+  background: var(--paper-button);
+  color: var(--paper-button-ink);
+  border: 1px solid var(--paper-button-edge);
   border-radius: 4px;
   box-shadow:
-    0 2px 0 #b99d70,
+    0 2px 0 var(--paper-button-shadow),
     0 3px 4px rgba(60, 40, 20, 0.15);
   transition:
     transform 0.07s ease,
     box-shadow 0.07s ease;
 
   &:hover {
-    background: #f7eed9;
+    background: var(--paper-button-hover);
   }
 
   &:active {
     transform: translateY(2px);
-    box-shadow: 0 0 0 #b99d70;
+    box-shadow: none;
   }
 }
 
@@ -1522,9 +1538,24 @@ article ol.study-tiles .study-tile {
   }
 }
 
+article .study-hub-tiles .study-tile.study-tile-static {
+  color: var(--stone-mute);
+  font-family: var(--headerFont);
+  font-weight: 600;
+  cursor: default;
+
+  &:hover,
+  &:active {
+    transform: none;
+    filter: none;
+  }
+}
+
 // ---------- links inside notes: small clay chips ----------
 
-article a.internal:not(.study-tile-link):not([role="anchor"]):not(.tag-link):not(.home-tablet) {
+article a.internal:not(.study-tile-link):not([role="anchor"]):not(.tag-link):not(.home-tablet):not(
+    .study-hub-link
+  ) {
   padding: 0.02em 0.38em 0.06em;
   color: var(--stone-ink);
   text-decoration: none;
@@ -1551,6 +1582,37 @@ article a.internal:not(.study-tile-link):not([role="anchor"]):not(.tag-link):not
 
 article :is(h1, h2, h3, h4, h5, h6) a.internal:not([role="anchor"]) {
   all: unset;
+}
+
+article a.internal.study-hub-link:not(.study-tile-link) {
+  display: inline-block;
+  position: relative;
+  z-index: 1;
+  padding: 0.18em 0.65em;
+  margin: 0.15em 0;
+  border: 1px solid var(--paper-button-edge);
+  border-radius: 5px;
+  font-family: var(--headerFont);
+  font-weight: 600;
+  color: var(--paper-button-ink);
+  background: var(--paper-button);
+  box-shadow: 0 2px 0 var(--paper-button-shadow);
+
+  &:hover {
+    background: var(--paper-button-hover);
+  }
+
+  &:active {
+    top: 2px;
+    border-bottom-width: 1px;
+    box-shadow: none;
+  }
+}
+
+article .study-hub-tiles .study-tile-link:focus-visible::after,
+article a.study-hub-link:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
 }
 
 // ---------- headings land below the sticky path line ----------
@@ -1630,7 +1692,7 @@ article .callout {
   bottom: -0.48rem;
 }
 
-// ---------- contents: open only on notes, the stone man marks where you are ----------
+// ---------- contents and the active reading marker ----------
 
 body:not(.is-note) .sidebar .toc {
   display: none;
@@ -1641,55 +1703,30 @@ body[data-slug^="курс-"] .sidebar .toc {
   display: none;
 }
 
-.toc-content.has-stone-man {
-  position: relative;
-  padding-inline-start: 1.35rem;
-}
+.toc-content.has-reading-marker {
+  padding-inline-start: 1.3rem;
 
-.toc-stone-man {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transition: transform 0.6s cubic-bezier(0.45, 1.5, 0.45, 1);
-  pointer-events: none;
+  a.is-here {
+    position: relative;
 
-  svg {
-    display: block;
-  }
-
-  .sm-body {
-    fill: var(--stone-mute);
-    stroke: color-mix(in srgb, var(--stone-mute) 60%, var(--dark));
-    stroke-width: 0.8;
-  }
-
-  .sm-eye {
-    fill: var(--light);
-  }
-
-  .sm-legs {
-    stroke: var(--stone-mute);
-    stroke-width: 1.8;
-    stroke-linecap: round;
-  }
-
-  &.is-hopping svg {
-    animation: stone-hop 0.6s ease;
-  }
-}
-
-@keyframes stone-hop {
-  0% {
-    transform: rotate(0);
-  }
-  30% {
-    transform: translateY(-5px) rotate(-14deg);
-  }
-  60% {
-    transform: translateY(1px) rotate(10deg);
-  }
-  100% {
-    transform: rotate(0);
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      inset-inline-start: -1rem;
+      translate: 0 -50%;
+      width: 0.72rem;
+      height: 0.78rem;
+      background: linear-gradient(
+        155deg,
+        color-mix(in srgb, var(--ochre) 75%, white),
+        var(--ochre) 52%,
+        color-mix(in srgb, var(--ochre) 72%, black) 59%,
+        var(--ochre)
+      );
+      clip-path: polygon(8% 2%, 100% 45%, 98% 56%, 10% 98%, 0 74%, 63% 51%, 0 25%);
+      pointer-events: none;
+    }
   }
 }
 
@@ -2029,17 +2066,7 @@ body[data-slug="index"] {
     font: inherit;
     font-size: 0.85rem;
     cursor: pointer;
-    color: #4a3622;
-    background: #f3e7cc;
-    border: 1px solid #c9b18a;
-    border-radius: 4px;
     padding: 0.35rem 0.6rem;
-    box-shadow: 0 2px 0 #b99d70;
-
-    &:active {
-      transform: translateY(2px);
-      box-shadow: none;
-    }
   }
 
   .exam-error {
@@ -2132,48 +2159,6 @@ body[data-slug^="курс-"] article hr {
     transform: translateX(-50%) rotate(45deg);
     box-shadow: 0 0 0 4px var(--light);
   }
-}
-
-// ---------- the stone man: a faceted clay pebble with a face ----------
-
-.toc-stone-man {
-  left: -0.25rem;
-
-  .sm-rock {
-    fill: #b48a60;
-    stroke: #6e4e31;
-    stroke-width: 0.9;
-    stroke-linejoin: round;
-  }
-  .sm-face-light {
-    fill: #cfa77b;
-  }
-  .sm-face-dark {
-    fill: #8f6a46;
-  }
-  .sm-eye {
-    fill: #2d1d10;
-  }
-  .sm-mouth {
-    fill: none;
-    stroke: #2d1d10;
-    stroke-width: 0.9;
-    stroke-linecap: round;
-  }
-  .sm-cheek {
-    fill: #d98c76;
-    opacity: 0.7;
-  }
-  .sm-legs {
-    stroke: #6e4e31;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    fill: none;
-  }
-}
-
-.toc-content.has-stone-man {
-  padding-inline-start: 1.6rem;
 }
 
 // ---------- scrolls: paper and thick decorated rollers ----------
@@ -2643,11 +2628,6 @@ body[data-slug^="курс-"] article hr {
     radial-gradient(circle at 60% 18%, rgba(0, 0, 0, 0.1), transparent 24%),
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 5px),
     linear-gradient(90deg, #3e3124, #4f3f2e 8%, #574634 50%, #4f3f2e 92%, #3e3124);
-}
-
-// The stone man is a pixel sprite now.
-.toc-stone-man svg {
-  image-rendering: pixelated;
 }
 
 // ===================== Правки 9 =====================

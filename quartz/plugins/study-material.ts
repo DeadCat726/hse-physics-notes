@@ -80,11 +80,13 @@ function markTicketLists(tree: Root, file: VFile) {
   const ticketFolder = /\/билеты(?:-\d+-семестр)?\//
   if (!page?.startsWith("материал/") || ticketFolder.test(page)) return
   const folder = page.slice(0, page.lastIndexOf("/"))
+  // These module hubs keep tickets next to their chapter notes.
+  const flatTicketHub = /^материал\/линал\/([34])-модуль\/2-\1-линал$/.test(page)
   const rows = new Map<string, number>()
   const marked = new Set<Element>()
   const lines = String(file.value).split("\n")
 
-  const register = (link: Element, fallback?: number) => {
+  const register = (link: Element, fallback?: number, inFlatTicketSection = false) => {
     const slug = link.properties["data-slug"]
     if (
       typeof slug !== "string" ||
@@ -93,20 +95,30 @@ function markTicketLists(tree: Root, file: VFile) {
     )
       return
     const name = slug.slice(slug.lastIndexOf("/") + 1)
+    const targetFolder = slug.slice(0, slug.lastIndexOf("/"))
     const explicit = /^(?:(?:ам-)?билет-)?(\d+)(?:[.-]|$)/.exec(name)
     const inTicketFolder =
       slug.startsWith(folder + "/") && slug.slice(folder.length).search(ticketFolder) === 0
+    const flatTicket = inFlatTicketSection && slug !== page && targetFolder === folder
     const physicsTicket =
       page.endsWith("/0.-3-модуль-физика") &&
-      slug.slice(0, slug.lastIndexOf("/")) === folder &&
+      targetFolder === folder &&
       explicit
     const number = physicsTicket ? Number(explicit[1]) : (fallback ?? Number(explicit?.[1]))
-    if ((!inTicketFolder && !physicsTicket) || !Number.isSafeInteger(number) || number < 1) return
+    if (
+      (!inTicketFolder && !flatTicket && !physicsTicket) ||
+      !Number.isSafeInteger(number) ||
+      number < 1
+    )
+      return
     marked.add(link)
     if (!rows.has(slug)) rows.set(slug, number)
   }
 
+  let inFlatTicketSection = false
   visit(tree, "element", (node) => {
+    if (node.tagName === "h2")
+      inFlatTicketSection = flatTicketHub && node.properties.id === "по-билетам"
     if (node.tagName !== "ol") return
     let number = Number(node.properties.start ?? 1)
     for (const item of node.children) {
@@ -115,7 +127,7 @@ function markTicketLists(tree: Root, file: VFile) {
       const manual = line && /^\s*(\d+)[.)]\s/.exec(lines[line - 1] ?? "")
       if (manual) number = Number(manual[1])
       visit(item, "element", (link) => {
-        if (link.tagName === "a") register(link, number)
+        if (link.tagName === "a") register(link, number, inFlatTicketSection)
       })
       number++
     }
@@ -170,13 +182,15 @@ export const StudyMaterial: QuartzTransformerPluginInstance = {
         markTicketLists(tree, file)
         collectStudyLinks(tree, file)
         collectFlashcards(tree, file)
-        nestProofs(tree)
         openStatements(tree, file)
         tidyNoteHeader(tree, file)
         markHubTiles(tree, file)
         retitle(file)
       },
     ]
+  },
+  renderTransforms() {
+    return { after: [nestProofs] }
   },
   extendContentIndex({ ctx, entry }) {
     if (!ctx.trie) return

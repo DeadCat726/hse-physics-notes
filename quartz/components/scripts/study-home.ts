@@ -1,8 +1,13 @@
 // Home page tablets (I–IV) with a crumbling transition, course pages (exams, rock painting)
-// and the little stone man who walks along the page contents.
+// and the marker for the active heading in the page contents.
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 const DESKTOP = "(min-width: 1200px)"
+
+function homeAssetsPath() {
+  const depth = (document.body.dataset.slug ?? "").split("/").length - 1
+  return (depth > 0 ? "../".repeat(depth) : "./") + "static/home/"
+}
 
 function store(key: string, value?: string | null) {
   try {
@@ -214,8 +219,7 @@ function setupHome() {
   const stage = document.createElement("div")
   stage.className = "home-stage"
   // Pictures: a light and a dark version, upright tablets and, for phones, strips.
-  const depth = (document.body.dataset.slug ?? "").split("/").length - 1
-  const base = (depth > 0 ? "../".repeat(depth) : "./") + "static/home/"
+  const base = homeAssetsPath()
   const picture = (file: string, className: string, alt = "") => {
     const img = document.createElement("img")
     img.src = base + file
@@ -385,82 +389,87 @@ function setupCourse() {
   }
 }
 
-// ---------- the stone man in the page contents ----------
-
-// A little pixel stone: spiky top, a pale face, rosy cheeks, stubby feet.
-const STONE_PIXELS = [
-  "......l..l.l....",
-  ".....lbllblbl...",
-  "...obbbbbbbbbo..",
-  "..obllbbbbbbbBo.",
-  "..oblffffffffBo.",
-  ".oobbffffffffBoo",
-  "obbbbfeffffefBBo",
-  "obbbbfeffffefBBo",
-  ".oobbpffffffpBoo",
-  "..obbffffffffBo.",
-  "..obbbbbbbbbBBo.",
-  "..oBBbbbbbbBBBo.",
-  "...oBBo..oBBo...",
-  "....oo....oo....",
-]
-const STONE_COLOURS: Record<string, string> = {
-  o: "#4b3a2a",
-  b: "#a08b6b",
-  B: "#7f6c52",
-  l: "#c4b08c",
-  f: "#f2e7d4",
-  e: "#1d1510",
-  p: "#eaa0a0",
-}
-const STONE_MAN = `<svg viewBox="0 0 16 14" width="24" height="21" shape-rendering="crispEdges" aria-hidden="true">${STONE_PIXELS.flatMap(
-  (row, y) =>
-    [...row].map((c, x) =>
-      STONE_COLOURS[c]
-        ? `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${STONE_COLOURS[c]}"/>`
-        : "",
-    ),
-).join("")}</svg>`
+// ---------- the active heading in the page contents ----------
 
 let stopMarker: (() => void) | null = null
 function setupTocMarker() {
   stopMarker?.()
   stopMarker = null
   const toc = document.querySelector<HTMLElement>(".sidebar .toc .toc-content")
-  const headings = [...document.querySelectorAll<HTMLElement>("article :is(h2, h3, h4)[id]")]
-  if (!toc || !headings.length) return
-  toc.classList.add("has-stone-man")
-  const man = document.createElement("span")
-  man.className = "toc-stone-man"
-  man.append(svg(STONE_MAN))
-  toc.append(man)
-  const linkFor = (id: string) =>
-    [...toc.querySelectorAll<HTMLAnchorElement>("a")].find(
-      (a) => decodeURIComponent(a.hash.slice(1)) === id,
-    )
-  let current = ""
+  if (!toc) return
+  const links = [...toc.querySelectorAll<HTMLAnchorElement>("a[href*='#']")]
+  const byId = new Map(links.map((link) => [decodeURIComponent(link.hash.slice(1)), link]))
+  const headings = [
+    ...document.querySelectorAll<HTMLElement>("article :is(h2, h3, h4)[id]"),
+  ].filter((heading) => byId.has(heading.id))
+  if (!headings.length) return
+  toc.classList.add("has-reading-marker")
+  let current: HTMLAnchorElement | undefined
+  const markActiveLink = (link: HTMLAnchorElement) => {
+    if (link === current) return
+    current?.classList.remove("is-here")
+    link.classList.add("is-here")
+    current = link
+  }
   const update = () => {
     let active = headings[0]
     for (const h of headings) if (h.getBoundingClientRect().top < 170) active = h
-    if (active.id === current) return
-    const link = linkFor(active.id)
-    if (!link) return
-    current = active.id
-    const top = link.getBoundingClientRect().top - toc.getBoundingClientRect().top + toc.scrollTop
-    man.style.transform = `translateY(${top + link.offsetHeight / 2 - 10}px)`
-    for (const a of toc.querySelectorAll("a.is-here")) a.classList.remove("is-here")
-    link.classList.add("is-here")
-    man.classList.remove("is-hopping")
-    void man.offsetWidth
-    man.classList.add("is-hopping")
+    const root = document.documentElement
+    // At the end of the page, the last sections may never reach the reading line.
+    if (
+      root.scrollHeight > root.clientHeight &&
+      window.scrollY + root.clientHeight >= root.scrollHeight - 1
+    ) {
+      const id = decodeURIComponent(window.location.hash.slice(1))
+      const target = headings.find((heading) => heading.id === id)
+      active = target && target.getBoundingClientRect().top >= 0
+        ? target
+        : headings[headings.length - 1]
+    }
+    markActiveLink(byId.get(active.id)!)
   }
   let frame = 0
+  let scrollIdle: number | undefined
+  const resumeScrollTracking = () => {
+    window.clearTimeout(scrollIdle)
+    scrollIdle = undefined
+  }
+  const holdClickTarget = () => {
+    window.clearTimeout(scrollIdle)
+    scrollIdle = window.setTimeout(resumeScrollTracking, 150)
+  }
   const onScroll = () => {
+    if (scrollIdle !== undefined) {
+      holdClickTarget()
+      return
+    }
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(update)
   }
+  const onTocClick = (event: MouseEvent) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (!(event.target instanceof Element)) return
+    const link = event.target.closest("a")
+    if (!link || !headings.some((heading) => byId.get(heading.id) === link)) return
+    // The router scrolls the page. Keep the chosen marker while it passes other headings.
+    cancelAnimationFrame(frame)
+    holdClickTarget()
+    markActiveLink(link)
+  }
   window.addEventListener("scroll", onScroll, { passive: true })
-  stopMarker = () => window.removeEventListener("scroll", onScroll)
+  window.addEventListener("wheel", resumeScrollTracking, { passive: true })
+  window.addEventListener("pointerdown", resumeScrollTracking, { passive: true })
+  toc.addEventListener("click", onTocClick)
+  stopMarker = () => {
+    window.removeEventListener("scroll", onScroll)
+    window.removeEventListener("wheel", resumeScrollTracking)
+    window.removeEventListener("pointerdown", resumeScrollTracking)
+    toc.removeEventListener("click", onTocClick)
+    resumeScrollTracking()
+    cancelAnimationFrame(frame)
+    current?.classList.remove("is-here")
+    toc.classList.remove("has-reading-marker")
+  }
   window.addCleanup?.(() => stopMarker?.())
   update()
 }

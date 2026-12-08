@@ -79,7 +79,7 @@ export const StudyTools: QuartzComponent = (props) => {
   }
   const own = fileData.flashcards?.length ?? 0
   const total = config ? (perCourse.get(course) ?? 0) : 0
-  const selfCheck = Boolean(fileData.hasStatements)
+  const selfCheck = Boolean(fileData.hasFoldableTheorems)
   if (!total && !selfCheck) return null
 
   return (
@@ -103,7 +103,7 @@ export const StudyTools: QuartzComponent = (props) => {
       {total > 0 && <span class="study-tools-progress" aria-live="polite"></span>}
       {selfCheck && (
         <button type="button" class="study-tools-check" aria-pressed="false">
-          Самопроверка
+          Скрыть формулировки теорем
         </button>
       )}
     </div>
