@@ -20,20 +20,47 @@ export type Flashcard = {
 declare module "vfile" {
   interface DataMap {
     flashcards: Flashcard[]
+    /** Theorem statements of the courses with a statement deck. */
+    theoremCards: Flashcard[]
     flashcardCourse: string
     hasNoteHeading: boolean
     hasFoldableTheorems: boolean
   }
 }
 
-/** Courses with a definition deck. Key: the course folder's slug. */
-export const FLASHCARD_COURSES: Record<string, { key: string; title: string; kinds: string[] }> = {
-  матан: { key: "matan", title: "Матанализ", kinds: ["definition"] },
+export type FlashcardCourse = {
+  /** Deck file name: `flashcards/<key>.json`; statements go to `<key>-theorems.json`. */
+  key: string
+  title: string
+  kinds: string[]
+  /** Also collect theorem statements into a second deck. */
+  theorems?: boolean
+  /** Only pages whose slug matches take part (ДУ: topic notes, not dated lectures). */
+  only?: RegExp
 }
+
+/** Courses with a definition deck. Key: the course folder's slug. */
+export const FLASHCARD_COURSES: Record<string, FlashcardCourse> = {
+  матан: { key: "matan", title: "Матанализ", kinds: ["definition"], theorems: true },
+  линал: { key: "linal", title: "Линейная алгебра", kinds: ["definition"], theorems: true },
+  "дифференциальные-уравнения": {
+    key: "du",
+    title: "Дифференциальные уравнения",
+    kinds: ["definition"],
+    only: /\/по-темам\//,
+  },
+}
+
+/** The statement deck of a course: its key and title. */
+export const theoremDeckKey = (key: string) => key + "-theorems"
 
 /** Callouts that open by default. Self-check only folds collapsible theorems. */
 const STATEMENT_KINDS = new Set(["theorem", "definition"])
 const GENERIC_TITLE = /^\s*(?:\d+°\.\s*)?(?:определени[ея]|definition|формулировка)\s*$/i
+/** Theorem titles that say nothing: the card takes its name from the heading. */
+const GENERIC_STATEMENT =
+  /^\s*(?:\d+°\.\s*)?(?:формулировка|утверждение|теорема|лемма|обоснование|корректность)(?:\s*\(без доказательства\)|:\s*формулировка)?\s*$/i
+const COROLLARY = /^\s*(?:формулировка\s*\(\s*следствие\s*\)|следствие)\s*$/i
 
 const isElement = (node: unknown): node is Element =>
   typeof node === "object" && node !== null && (node as Element).type === "element"
@@ -233,40 +260,135 @@ function hash(value: string) {
   return (h >>> 0).toString(36)
 }
 
-/** Definitions of the configured courses become flashcards. Ticket pages only repeat them. */
+const plain = (html: string) => html.replace(/<[^>]+>/g, "").trim()
+
+/** «теореме о неявной функции» for the line «следствие к теореме …». */
+function dative(front: string) {
+  const text = plain(front)
+  const cases: [string, string][] = [
+    ["Теорема", "теореме"],
+    ["Лемма", "лемме"],
+    ["Утверждение", "утверждению"],
+    ["Свойство", "свойству"],
+    ["Критерий", "критерию"],
+    ["Принцип", "принципу"],
+    ["Признак", "признаку"],
+  ]
+  for (const [word, to] of cases) {
+    // `\b` does not see Cyrillic letters: end the word by hand.
+    const re = new RegExp("^(\\s*)" + word + "(?![а-яё])", "i")
+    if (re.test(text)) return front.replace(re, "$1" + to)
+  }
+  return `«${front}»`
+}
+
+type Kind = "definition" | "theorem"
+
+/**
+ * A theorem card's front. A corollary keeps its own name, and the theorem it follows (the last
+ * statement before it on the page) goes on a separate line: «следствие к теореме …».
+ */
+function theoremFront(
+  title: string,
+  headingFront: string,
+  previous: string | undefined,
+  file: VFile,
+) {
+  const titleText = plain(title)
+  const headingText = plain(headingFront)
+  const corollary =
+    COROLLARY.test(titleText) ||
+    ((!titleText || GENERIC_STATEMENT.test(titleText)) && /^следстви/i.test(headingText))
+  if (!corollary) {
+    if (titleText && !GENERIC_STATEMENT.test(titleText)) return { front: title, corollary }
+    if (headingText) return { front: headingFront, corollary }
+    return { front: String(file.data.frontmatter?.title ?? ""), corollary }
+  }
+  // Under the theorem's own heading the corollary has no name of its own.
+  const sameHeading = previous !== undefined && headingText === plain(previous)
+  const name = headingText && !sameHeading ? headingFront : "Следствие"
+  const nameText = plain(name)
+  // «Следствие из спектральной теоремы …» already says what it follows from.
+  const ofWhat =
+    previous && !/^следстви\S*\s+(?:из|к)\s/i.test(nameText) ? "к " + dative(previous) : ""
+  const line = /^следстви/i.test(nameText) ? ofWhat : ofWhat && "следствие " + ofWhat
+  return { front: line ? `${name}<span class="fc-of">${line}</span>` : name, corollary }
+}
+
+function definitionFront(title: string, headingFront: string, content: Element, file: VFile) {
+  const titleText = plain(title)
+  const headingText = plain(headingFront)
+  const strong = firstStrong(content)
+  if (titleText && !GENERIC_TITLE.test(titleText)) return title
+  if (headingText && !GENERIC_TITLE.test(headingText)) return headingFront
+  if (strong) return toHtml(strong.children, { allowDangerousHtml: true })
+  return String(file.data.frontmatter?.title ?? "")
+}
+
+/** Same front twice on a page: number them, «Ортогональность · 1/2». Ids stay stable. */
+function finishCards(cards: Flashcard[], key: string, slug: string) {
+  const fronts = new Map<string, number>()
+  for (const card of cards) fronts.set(card.front, (fronts.get(card.front) ?? 0) + 1)
+  const used = new Map<string, number>()
+  const seen = new Set<string>()
+  return cards.map((card) => {
+    const total = fronts.get(card.front) ?? 1
+    let front = card.front
+    if (total > 1) {
+      const n = (used.get(card.front) ?? 0) + 1
+      used.set(card.front, n)
+      front += ` <span class="fc-part">· ${n}/${total}</span>`
+    }
+    let id = key + "-" + hash(slug + "|" + plain(front))
+    while (seen.has(id)) id += "x"
+    seen.add(id)
+    return { ...card, id, front }
+  })
+}
+
+/**
+ * Definitions of the configured courses become flashcards; theorem statements of the courses
+ * with `theorems` become a second deck. Ticket pages only repeat them.
+ */
 export function collectFlashcards(tree: Root, file: VFile) {
   const slug = file.data.slug
   if (!slug?.startsWith("материал/") || /\/билет/.test(slug)) return
   const course = slug.split("/")[1]
   const config = FLASHCARD_COURSES[course]
-  if (!config) return
+  if (!config || (config.only && !config.only.test(slug))) return
 
-  const cards: Flashcard[] = []
+  const cards: Record<Kind, Flashcard[]> = { definition: [], theorem: [] }
   let heading: Element | undefined
+  let lastTheorem: string | undefined
   const visit = (node: Root | Element) => {
     for (const child of node.children) {
       if (!isElement(child)) continue
       if (/^h[2-4]$/.test(child.tagName)) heading = child
       const type = calloutType(child)
-      if (!type || !config.kinds.includes(type) || !hasClass(child, "callout")) {
+      const kind: Kind | undefined = !type
+        ? undefined
+        : config.kinds.includes(type)
+          ? "definition"
+          : config.theorems && type === "theorem"
+            ? "theorem"
+            : undefined
+      if (!kind || !hasClass(child, "callout")) {
         visit(child)
         continue
       }
       const content = child.children.find((c) => isElement(c) && hasClass(c, "callout-content"))
       if (!content || !isElement(content)) continue
       const title = calloutTitle(child)
-      const titleText = title.replace(/<[^>]+>/g, "")
       const headingFront = heading ? headingHtml(heading) : ""
-      const strong = firstStrong(content)
-      let front = ""
-      if (titleText && !GENERIC_TITLE.test(titleText)) front = title
-      else if (headingFront && !GENERIC_TITLE.test(headingFront.replace(/<[^>]+>/g, "")))
-        front = headingFront
-      else if (strong) front = toHtml(strong.children, { allowDangerousHtml: true })
-      else front = String(file.data.frontmatter?.title ?? "")
+      let front: string
+      if (kind === "theorem") {
+        const result = theoremFront(title, headingFront, lastTheorem, file)
+        front = result.front
+        if (!result.corollary) lastTheorem = front
+      } else front = definitionFront(title, headingFront, content, file)
       const back = structuredClone(content)
       rootRelative(back, slug)
-      cards.push({
+      cards[kind].push({
         id: "",
         front,
         back: toHtml(back.children, { allowDangerousHtml: true }),
@@ -275,25 +397,11 @@ export function collectFlashcards(tree: Root, file: VFile) {
     }
   }
   visit(tree)
-  if (!cards.length) return
-  // Two definitions under one heading: number them, "Ортогональность · 1/2".
-  const fronts = new Map<string, number>()
-  for (const card of cards) fronts.set(card.front, (fronts.get(card.front) ?? 0) + 1)
-  const used = new Map<string, number>()
-  const seen = new Set<string>()
-  file.data.flashcards = cards.map((card) => {
-    const total = fronts.get(card.front) ?? 1
-    let front = card.front
-    if (total > 1) {
-      const n = (used.get(card.front) ?? 0) + 1
-      used.set(card.front, n)
-      front += ` <span class="fc-part">· ${n}/${total}</span>`
-    }
-    let id = config.key + "-" + hash(slug + "|" + front.replace(/<[^>]+>/g, "").trim())
-    while (seen.has(id)) id += "x"
-    seen.add(id)
-    return { ...card, id, front }
-  })
+  if (!cards.definition.length && !cards.theorem.length) return
+  if (cards.definition.length)
+    file.data.flashcards = finishCards(cards.definition, config.key, slug)
+  if (cards.theorem.length)
+    file.data.theoremCards = finishCards(cards.theorem, theoremDeckKey(config.key), slug)
   file.data.flashcardCourse = course
 }
 

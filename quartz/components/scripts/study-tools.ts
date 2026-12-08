@@ -2,7 +2,9 @@
 
 type Card = { id: string; front: string; back: string; anchor?: string }
 type DeckPage = { slug: string; title: string; paragraph?: string; cards: Card[] }
-type Deck = { course: string; title: string; pages: DeckPage[] }
+type Deck = { course: string; title: string; kind?: "definition" | "theorem"; pages: DeckPage[] }
+/** Paragraphs and single cards switched off in the picker; everything else is picked. */
+type CardPick = { offPages: Set<string>; offCards: Set<string> }
 type Entry = { box: number; seen: number; last: number }
 type Progress = Record<string, Entry>
 type Status = "new" | "learning" | "known"
@@ -63,6 +65,39 @@ function fetchDeck(course: string) {
 }
 
 const withRoot = (html: string) => html.replaceAll("__ROOT__/", rootPath())
+
+/** The other deck of the same discipline: definitions ↔ theorem statements. */
+const siblingDeck = (course: string) =>
+  course.endsWith("-theorems") ? course.slice(0, -"-theorems".length) : course + "-theorems"
+
+function readPick(course: string, deck: Deck): CardPick {
+  const pick: CardPick = { offPages: new Set(), offCards: new Set() }
+  try {
+    const saved = JSON.parse(load(pickKey(course)) ?? "null") as
+      string[] | { offPages?: string[]; offCards?: string[] } | null
+    if (Array.isArray(saved)) {
+      // Older format: the list of picked paragraphs.
+      const on = new Set(saved)
+      for (const page of deck.pages) if (!on.has(page.slug)) pick.offPages.add(page.slug)
+    } else if (saved) {
+      for (const slug of saved.offPages ?? []) pick.offPages.add(slug)
+      for (const id of saved.offCards ?? []) pick.offCards.add(id)
+    }
+  } catch {
+    // A broken saved value: start with everything picked.
+  }
+  return pick
+}
+
+function savePick(course: string, pick: CardPick) {
+  save(
+    pickKey(course),
+    JSON.stringify({ offPages: [...pick.offPages], offCards: [...pick.offCards] }),
+  )
+}
+
+const isPicked = (pick: CardPick, page: DeckPage, card: Card) =>
+  !pick.offPages.has(page.slug) && !pick.offCards.has(card.id)
 
 function counts(cards: Card[], progress: Progress) {
   const result = { new: 0, learning: 0, known: 0 }
@@ -133,7 +168,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node
 }
 
-function openTrainer(course: string, pageSlug: string, startWith: "page" | "course") {
+function openTrainer(firstCourse: string, pageSlug: string, startWith: "page" | "course") {
   const overlay = el("div", "fc-overlay")
   const dialog = el("div", "fc-dialog")
   dialog.setAttribute("role", "dialog")
@@ -172,221 +207,308 @@ function openTrainer(course: string, pageSlug: string, startWith: "page" | "cour
     return top
   }
 
-  dialog.replaceChildren(header("Карточки"), el("p", "fc-muted", "Загружаю колоду…"))
-  setKeys(null)
-
-  fetchDeck(course).then((deck) => {
-    if (!deck) {
-      dialog.replaceChildren(header("Карточки"), el("p", "fc-muted", "Колода не загрузилась."))
-      return
-    }
-
-    const menu = () => {
-      const progress = readProgress(course)
-      const scopes = buildScopes(deck, pageSlug, progress)
-      const all = scopes.find((s) => s.label === "Весь курс")!.cards
-      const c = counts(all, progress)
-      const box = el("div", "fc-menu")
-      const summary = el("p", "fc-summary")
-      summary.append(
-        el("strong", undefined, `${c.known} знаю`),
-        document.createTextNode(` · ${c.learning} повторить · ${c.new} новых`),
-      )
-      box.append(progressBar(c), summary)
-
-      const start = el("div", "fc-scopes")
-      for (const scope of scopes) {
-        const b = el("button", "fc-primary", `${scope.label} · ${scope.cards.length}`)
-        b.type = "button"
-        b.addEventListener("click", () => session(scope))
-        start.append(b)
+  /** «Определения | Формулировки» when the discipline has both decks. */
+  const modeTabs = (course: string) => {
+    const tabs = el("div", "fc-modes")
+    tabs.setAttribute("role", "tablist")
+    tabs.hidden = true
+    const isTheorems = course.endsWith("-theorems")
+    const other = siblingDeck(course)
+    fetchDeck(other).then((deck) => {
+      if (!deck) return
+      for (const [label, key, active] of [
+        ["Определения", isTheorems ? other : course, !isTheorems],
+        ["Формулировки теорем", isTheorems ? course : other, isTheorems],
+      ] as const) {
+        const tab = el("button", "fc-mode", label)
+        tab.type = "button"
+        tab.setAttribute("role", "tab")
+        tab.setAttribute("aria-selected", String(active))
+        if (!active) tab.addEventListener("click", () => run(key, "course"))
+        tabs.append(tab)
       }
-      box.append(start)
+      tabs.hidden = false
+    })
+    return tabs
+  }
 
-      // Paragraph picker: tick the paragraphs to drill, remembered per course.
-      let picked: Set<string>
-      try {
-        const saved = JSON.parse(load(pickKey(course)) ?? "null") as string[] | null
-        picked = new Set(saved ?? deck.pages.map((p) => p.slug))
-      } catch {
-        picked = new Set(deck.pages.map((p) => p.slug))
-      }
-      const pickedCards = () =>
-        deck.pages
-          .filter((p) => picked.has(p.slug))
-          .flatMap((page) => page.cards.map((card) => ({ ...card, page })))
-      const runPicked = el("button", "fc-primary")
-      runPicked.type = "button"
-      const syncPicked = () => {
-        const n = pickedCards().length
-        runPicked.textContent = `По выбранным параграфам · ${n}`
-        runPicked.disabled = n === 0
-        save(pickKey(course), JSON.stringify([...picked]))
-      }
-      runPicked.addEventListener("click", () =>
-        session({ label: "Выбранные параграфы", cards: pickedCards() }),
-      )
+  const run = (course: string, startWith: "page" | "course") => {
+    dialog.replaceChildren(header("Карточки"), el("p", "fc-muted", "Загружаю колоду…"))
+    setKeys(null)
 
-      const list = el("ol", "fc-pages")
-      const boxes: HTMLInputElement[] = []
-      for (const page of deck.pages) {
-        const item = el("li")
-        const label = el("label", "fc-pick")
-        const tick = el("input")
-        tick.type = "checkbox"
-        tick.checked = picked.has(page.slug)
-        tick.addEventListener("change", () => {
-          if (tick.checked) picked.add(page.slug)
-          else picked.delete(page.slug)
+    fetchDeck(course).then((deck) => {
+      if (!deck) {
+        dialog.replaceChildren(header("Карточки"), el("p", "fc-muted", "Колода не загрузилась."))
+        return
+      }
+
+      const menu = () => {
+        const progress = readProgress(course)
+        const scopes = buildScopes(deck, pageSlug, progress)
+        const all = scopes.find((s) => s.label === "Весь курс")!.cards
+        const c = counts(all, progress)
+        const box = el("div", "fc-menu")
+        const summary = el("p", "fc-summary")
+        summary.append(
+          el("strong", undefined, `${c.known} знаю`),
+          document.createTextNode(` · ${c.learning} повторить · ${c.new} новых`),
+        )
+        box.append(modeTabs(course), progressBar(c), summary)
+
+        const start = el("div", "fc-scopes")
+        for (const scope of scopes) {
+          const b = el("button", "fc-primary", `${scope.label} · ${scope.cards.length}`)
+          b.type = "button"
+          b.addEventListener("click", () => session(scope))
+          start.append(b)
+        }
+        box.append(start)
+
+        // Picker: paragraphs, and inside a paragraph (arrow) single cards. Everything is picked
+        // until switched off; the choice is remembered per deck.
+        const pick = readPick(course, deck)
+        const pickedCards = () =>
+          deck.pages.flatMap((page) =>
+            page.cards
+              .filter((card) => isPicked(pick, page, card))
+              .map((card) => ({ ...card, page })),
+          )
+        const runPicked = el("button", "fc-primary")
+        runPicked.type = "button"
+        const syncs: (() => void)[] = []
+        const syncPicked = () => {
+          for (const sync of syncs) sync()
+          const n = pickedCards().length
+          runPicked.textContent = `По выбранным · ${n}`
+          runPicked.disabled = n === 0
+          savePick(course, pick)
+        }
+        runPicked.addEventListener("click", () =>
+          session({ label: "Выбранное", cards: pickedCards() }),
+        )
+
+        const list = el("ol", "fc-pages")
+        for (const page of deck.pages) {
+          const item = el("li")
+          const row = el("div", "fc-page-row")
+          const label = el("label", "fc-pick")
+          const tick = el("input")
+          tick.type = "checkbox"
+          const pickedHere = () => page.cards.filter((card) => isPicked(pick, page, card)).length
+          tick.addEventListener("change", () => {
+            if (pickedHere() > 0) pick.offPages.add(page.slug)
+            else {
+              pick.offPages.delete(page.slug)
+              for (const card of page.cards) pick.offCards.delete(card.id)
+            }
+            syncPicked()
+          })
+          label.append(tick, el("span", undefined, page.title))
+          const pc = counts(page.cards, progress)
+          const expand = el("button", "fc-expand")
+          expand.type = "button"
+          expand.setAttribute("aria-expanded", "false")
+          expand.setAttribute("aria-label", "Выбрать отдельные карточки")
+          expand.title = "Выбрать отдельные карточки"
+          const count = el("span", "fc-muted")
+          row.append(expand, label, progressBar(pc), count)
+
+          // Single cards of the paragraph, built on first open.
+          const cardList = el("ul", "fc-cards")
+          cardList.hidden = true
+          const cardTicks: [HTMLInputElement, Card][] = []
+          expand.addEventListener("click", () => {
+            const open = cardList.hidden === true
+            if (open && !cardList.childElementCount) {
+              for (const card of page.cards) {
+                const li = el("li")
+                const cardLabel = el("label", "fc-pick fc-pick-card")
+                const cardTick = el("input")
+                cardTick.type = "checkbox"
+                const name = el("span")
+                name.innerHTML = withRoot(card.front)
+                cardTick.addEventListener("change", () => {
+                  if (pick.offPages.has(page.slug)) {
+                    // The paragraph was off: keep only this card.
+                    pick.offPages.delete(page.slug)
+                    for (const other of page.cards) if (other !== card) pick.offCards.add(other.id)
+                    pick.offCards.delete(card.id)
+                  } else if (cardTick.checked) pick.offCards.delete(card.id)
+                  else pick.offCards.add(card.id)
+                  if (pickedHere() === 0) {
+                    pick.offPages.add(page.slug)
+                    for (const other of page.cards) pick.offCards.delete(other.id)
+                  }
+                  syncPicked()
+                })
+                cardLabel.append(cardTick, name)
+                li.append(cardLabel)
+                cardList.append(li)
+                cardTicks.push([cardTick, card])
+              }
+              syncPicked()
+            }
+            cardList.hidden = !open
+            expand.setAttribute("aria-expanded", String(open))
+            item.classList.toggle("is-expanded", open)
+          })
+          syncs.push(() => {
+            const n = pickedHere()
+            tick.checked = n > 0
+            tick.indeterminate = n > 0 && n < page.cards.length
+            count.textContent =
+              n === page.cards.length
+                ? `${pc.known}/${page.cards.length}`
+                : `${n} из ${page.cards.length}`
+            for (const [cardTick, card] of cardTicks) cardTick.checked = isPicked(pick, page, card)
+          })
+          item.append(row, cardList)
+          list.append(item)
+        }
+        const toggleAll = el("button", "fc-link", "Выбрать все / снять все")
+        toggleAll.type = "button"
+        toggleAll.addEventListener("click", () => {
+          const all = deck.pages.reduce((n, p) => n + p.cards.length, 0)
+          const on = pickedCards().length < all
+          pick.offCards.clear()
+          pick.offPages = new Set(on ? [] : deck.pages.map((p) => p.slug))
           syncPicked()
         })
-        boxes.push(tick)
-        label.append(tick, el("span", undefined, page.title))
-        const pc = counts(page.cards, progress)
-        item.append(
-          label,
-          progressBar(pc),
-          el("span", "fc-muted", `${pc.known}/${page.cards.length}`),
-        )
-        list.append(item)
-      }
-      const toggleAll = el("button", "fc-link", "Выбрать все / снять все")
-      toggleAll.type = "button"
-      toggleAll.addEventListener("click", () => {
-        const on = picked.size < deck.pages.length
-        picked = new Set(on ? deck.pages.map((p) => p.slug) : [])
-        for (const tick of boxes) tick.checked = on
         syncPicked()
-      })
-      syncPicked()
-      const listHead = el("div", "fc-pages-head")
-      listHead.append(el("h3", "fc-heading", "По параграфам"), toggleAll)
-      box.append(listHead, list, runPicked)
+        const listHead = el("div", "fc-pages-head")
+        listHead.append(el("h3", "fc-heading", "По параграфам"), toggleAll)
+        box.append(listHead, list, runPicked)
 
-      const reset = el("button", "fc-reset", "Сбросить прогресс")
-      reset.type = "button"
-      reset.addEventListener("click", () => {
-        if (!reset.dataset.armed) {
-          reset.dataset.armed = "1"
-          reset.textContent = "Точно сбросить? Нажми ещё раз"
-          return
-        }
-        save(progressKey(course), null)
-        menu()
-      })
-      box.append(reset)
-      dialog.replaceChildren(header(`Карточки · ${deck.title}`), box)
-      setKeys(null)
-    }
-
-    const session = (scope: Scope) => {
-      const progress = readProgress(course)
-      const order = (s: Status) => (s === "known" ? 1 : 0)
-      const queue = shuffle(scope.cards).sort(
-        (a, b) => order(statusOf(progress[a.id])) - order(statusOf(progress[b.id])),
-      )
-      const total = queue.length
-      let done = 0
-      let remembered = 0
-      const again = new Set<string>()
-
-      const show = () => {
-        const card = queue.shift()
-        if (!card) return finish()
-        const view = el("div", "fc-card")
-        const meta = el("div", "fc-meta")
-        meta.append(el("span", undefined, card.page.title))
-        meta.append(el("span", "fc-muted", `${done + 1} / ${total}`))
-        const front = el("div", "fc-front")
-        front.innerHTML = withRoot(card.front)
-        // A small papyrus: the front is the rolled-up scroll, the definition unrolls below it.
-        const papyrus = el("div", "fc-papyrus")
-        const unroll = el("div", "fc-unroll")
-        const back = el("div", "fc-back")
-        back.innerHTML = withRoot(card.back)
-        unroll.setAttribute("aria-hidden", "true")
-        let open = false
-        const link = el("a", "fc-source", "Открыть в конспекте ↗")
-        link.href =
-          rootPath() + card.page.slug + (card.anchor ? "#" + encodeURIComponent(card.anchor) : "")
-        link.addEventListener("click", close)
-        back.append(link)
-
-        const actions = el("div", "fc-actions")
-        const flip = el("button", "fc-flip", "Показать определение")
-        flip.type = "button"
-        const no = el("button", "fc-no", "Не помню")
-        const yes = el("button", "fc-yes", "Помню")
-        no.type = yes.type = "button"
-        no.hidden = yes.hidden = true
-        actions.append(flip, no, yes)
-
-        const reveal = () => {
-          open = true
-          papyrus.classList.add("is-open")
-          unroll.removeAttribute("aria-hidden")
-          flip.hidden = true
-          no.hidden = yes.hidden = false
-          yes.focus()
-        }
-        const answer = (ok: boolean) => {
-          const store = readProgress(course)
-          const entry = store[card.id] ?? { box: 0, seen: 0, last: 0 }
-          entry.box = ok ? Math.min(entry.box + 1, 3) : 0
-          entry.seen++
-          entry.last = Date.now()
-          store[card.id] = entry
-          save(progressKey(course), JSON.stringify(store))
-          if (ok) {
-            done++
-            if (!again.has(card.id)) remembered++
-          } else {
-            again.add(card.id)
-            queue.splice(Math.min(3, queue.length), 0, card)
+        const reset = el("button", "fc-reset", "Сбросить прогресс")
+        reset.type = "button"
+        reset.addEventListener("click", () => {
+          if (!reset.dataset.armed) {
+            reset.dataset.armed = "1"
+            reset.textContent = "Точно сбросить? Нажми ещё раз"
+            return
           }
-          show()
-        }
-        flip.addEventListener("click", reveal)
-        no.addEventListener("click", () => answer(false))
-        yes.addEventListener("click", () => answer(true))
-        setKeys((e) => {
-          if (e.key === " " || e.key === "Enter") {
-            if (open) return
-            e.preventDefault()
-            reveal()
-          } else if (open && e.key === "1") answer(false)
-          else if (open && e.key === "2") answer(true)
+          save(progressKey(course), null)
+          menu()
         })
-
-        unroll.append(back)
-        papyrus.append(front, unroll)
-        view.append(meta, papyrus, actions)
-        dialog.replaceChildren(header(`Карточки · ${scope.label}`), view)
-        flip.focus()
-      }
-
-      const finish = () => {
-        const box = el("div", "fc-menu")
-        box.append(
-          el("p", "fc-summary", `Готово: с первого раза ${remembered} из ${total}.`),
-          el("p", "fc-muted", again.size ? `На повтор ушло ${again.size}.` : "Без ошибок."),
-        )
-        const back = el("button", "fc-primary", "К списку колод")
-        back.type = "button"
-        back.addEventListener("click", menu)
-        box.append(back)
-        dialog.replaceChildren(header(`Карточки · ${scope.label}`), box)
+        box.append(reset)
+        dialog.replaceChildren(header(`Карточки · ${deck.title}`), box)
         setKeys(null)
-        back.focus()
       }
-      show()
-    }
 
-    if (startWith === "page") {
-      const scopes = buildScopes(deck, pageSlug, readProgress(course))
-      session(scopes[0])
-    } else menu()
-  })
+      const session = (scope: Scope) => {
+        const progress = readProgress(course)
+        const order = (s: Status) => (s === "known" ? 1 : 0)
+        const queue = shuffle(scope.cards).sort(
+          (a, b) => order(statusOf(progress[a.id])) - order(statusOf(progress[b.id])),
+        )
+        const total = queue.length
+        let done = 0
+        let remembered = 0
+        const again = new Set<string>()
+
+        const show = () => {
+          const card = queue.shift()
+          if (!card) return finish()
+          const view = el("div", "fc-card")
+          const meta = el("div", "fc-meta")
+          meta.append(el("span", undefined, card.page.title))
+          meta.append(el("span", "fc-muted", `${done + 1} / ${total}`))
+          const front = el("div", "fc-front")
+          front.innerHTML = withRoot(card.front)
+          // A small papyrus: the front is the rolled-up scroll, the definition unrolls below it.
+          const papyrus = el("div", "fc-papyrus")
+          const unroll = el("div", "fc-unroll")
+          const back = el("div", "fc-back")
+          back.innerHTML = withRoot(card.back)
+          unroll.setAttribute("aria-hidden", "true")
+          let open = false
+          const link = el("a", "fc-source", "Открыть в конспекте ↗")
+          link.href =
+            rootPath() + card.page.slug + (card.anchor ? "#" + encodeURIComponent(card.anchor) : "")
+          link.addEventListener("click", close)
+          back.append(link)
+
+          const actions = el("div", "fc-actions")
+          const flip = el(
+            "button",
+            "fc-flip",
+            deck.kind === "theorem" ? "Показать формулировку" : "Показать определение",
+          )
+          flip.type = "button"
+          const no = el("button", "fc-no", "Не помню")
+          const yes = el("button", "fc-yes", "Помню")
+          no.type = yes.type = "button"
+          no.hidden = yes.hidden = true
+          actions.append(flip, no, yes)
+
+          const reveal = () => {
+            open = true
+            papyrus.classList.add("is-open")
+            unroll.removeAttribute("aria-hidden")
+            flip.hidden = true
+            no.hidden = yes.hidden = false
+            yes.focus()
+          }
+          const answer = (ok: boolean) => {
+            const store = readProgress(course)
+            const entry = store[card.id] ?? { box: 0, seen: 0, last: 0 }
+            entry.box = ok ? Math.min(entry.box + 1, 3) : 0
+            entry.seen++
+            entry.last = Date.now()
+            store[card.id] = entry
+            save(progressKey(course), JSON.stringify(store))
+            if (ok) {
+              done++
+              if (!again.has(card.id)) remembered++
+            } else {
+              again.add(card.id)
+              queue.splice(Math.min(3, queue.length), 0, card)
+            }
+            show()
+          }
+          flip.addEventListener("click", reveal)
+          no.addEventListener("click", () => answer(false))
+          yes.addEventListener("click", () => answer(true))
+          setKeys((e) => {
+            if (e.key === " " || e.key === "Enter") {
+              if (open) return
+              e.preventDefault()
+              reveal()
+            } else if (open && e.key === "1") answer(false)
+            else if (open && e.key === "2") answer(true)
+          })
+
+          unroll.append(back)
+          papyrus.append(front, unroll)
+          view.append(meta, papyrus, actions)
+          dialog.replaceChildren(header(`Карточки · ${scope.label}`), view)
+          flip.focus()
+        }
+
+        const finish = () => {
+          const box = el("div", "fc-menu")
+          box.append(
+            el("p", "fc-summary", `Готово: с первого раза ${remembered} из ${total}.`),
+            el("p", "fc-muted", again.size ? `На повтор ушло ${again.size}.` : "Без ошибок."),
+          )
+          const back = el("button", "fc-primary", "К списку колод")
+          back.type = "button"
+          back.addEventListener("click", menu)
+          box.append(back)
+          dialog.replaceChildren(header(`Карточки · ${scope.label}`), box)
+          setKeys(null)
+          back.focus()
+        }
+        show()
+      }
+
+      if (startWith === "page") {
+        const scopes = buildScopes(deck, pageSlug, readProgress(course))
+        session(scopes[0])
+      } else menu()
+    })
+  }
+  run(firstCourse, startWith)
 }
 
 // ---------- toolbar ----------
@@ -471,8 +593,9 @@ function setupStudyTools() {
     const page = bar.dataset.page ?? ""
     if (course) addRailButton(course, page)
     for (const button of bar.querySelectorAll<HTMLButtonElement>(".study-tools-deck")) {
+      const deck = button.dataset.deck ?? course
       const open = () =>
-        course && openTrainer(course, page, button.dataset.scope === "page" ? "page" : "course")
+        deck && openTrainer(deck, page, button.dataset.scope === "page" ? "page" : "course")
       button.addEventListener("click", open)
       window.addCleanup?.(() => button.removeEventListener("click", open))
     }

@@ -1553,7 +1553,8 @@ article .study-hub-tiles .study-tile.study-tile-static {
 
 // ---------- links inside notes: small clay chips ----------
 
-article a.internal:not(.study-tile-link):not([role="anchor"]):not(.tag-link):not(.home-tablet):not(
+article
+  a.internal:not(.study-tile-link):not([role="anchor"]):not(.tag-link):not(.home-tablet):not(
     .study-hub-link
   ) {
   padding: 0.02em 0.38em 0.06em;
@@ -2657,4 +2658,164 @@ body[data-slug^="курс-"] article hr {
     var(--light) 62%,
     color-mix(in srgb, var(--light) 0%, transparent) 100%
   );
+}
+
+// ---------- trainer: definitions / theorem statements, single-card picker ----------
+
+.fc-modes {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0 0 0.9rem;
+  border-bottom: 1px solid var(--lightgray);
+
+  &[hidden] {
+    display: none;
+  }
+
+  .fc-dialog & .fc-mode {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 0.35rem 0.7rem;
+    margin-bottom: -1px;
+    color: var(--gray);
+
+    &[aria-selected="true"] {
+      color: var(--darkgray);
+      border-bottom-color: var(--secondary);
+      cursor: default;
+    }
+
+    &:hover:not([aria-selected="true"]) {
+      color: var(--secondary);
+    }
+  }
+}
+
+.fc-pages > li {
+  display: block;
+  padding: 0;
+}
+
+.fc-page-row {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) 5rem 3.6rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+
+  .fc-bar {
+    width: 100%;
+  }
+
+  > .fc-muted {
+    text-align: right;
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+
+  @media all and ($mobile) {
+    grid-template-columns: 1.4rem minmax(0, 1fr) 3.6rem;
+
+    .fc-bar {
+      display: none;
+    }
+  }
+}
+
+.fc-dialog .fc-expand {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gray);
+
+  &::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+  }
+
+  &[aria-expanded="true"]::before {
+    transform: rotate(45deg);
+  }
+
+  &:hover {
+    color: var(--secondary);
+  }
+}
+
+.fc-pages .fc-cards {
+  list-style: none;
+  margin: 0 0 0.5rem 1.9rem;
+  padding: 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  li {
+    display: block;
+    padding: 0.18rem 0;
+    border: 0;
+  }
+
+  .fc-pick-card {
+    align-items: flex-start;
+    font-size: 0.85rem;
+    line-height: 1.35;
+
+    input {
+      margin-top: 0.15rem;
+    }
+  }
+
+  .fc-of,
+  .fc-part {
+    color: var(--gray);
+    font-size: 0.9em;
+  }
+
+  .fc-of::before {
+    content: " — ";
+  }
+}
+
+// «следствие к теореме …»: a separate quiet line under the corollary's name.
+.fc-front .fc-of {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.62em;
+  font-weight: 400;
+  opacity: 0.72;
+}
+
+.course-deck-group {
+  display: grid;
+  gap: 0.35rem;
+}
+
+// Part of a paragraph picked: a dash instead of a tick.
+.fc-pick input[type="checkbox"]:indeterminate {
+  border-color: var(--secondary);
+  background-color: var(--secondary);
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    top: 6px;
+    height: 2px;
+    width: auto;
+    border: 0;
+    transform: none;
+    background: var(--light);
+  }
 }
