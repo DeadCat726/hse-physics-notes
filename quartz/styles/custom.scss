@@ -2649,3 +2649,32 @@ body[data-slug^="курс-"] article hr {
 .toc-stone-man svg {
   image-rendering: pixelated;
 }
+
+// ===================== Правки 9 =====================
+
+// Folded scroll: a little more paper above and below the label, so it doesn't touch the rods.
+.callout.callout:is([data-callout="theorem"], [data-callout="proof"]).is-collapsed {
+  margin-block: 1.6rem;
+  padding-block: 0.5rem;
+
+  > .callout-title {
+    padding-block: 0.3rem;
+  }
+}
+
+// The proof inside a scroll keeps its own flat look.
+.callout.callout.callout.scroll-proof.is-collapsed {
+  padding-block: 0;
+}
+
+// Path line: the fade ends above the page title, so the title is never dimmed at rest.
+#quartz-body > .center > .study-breadcrumbs {
+  padding-bottom: 1.6rem;
+  margin-bottom: -0.4rem;
+  background: linear-gradient(
+    to bottom,
+    var(--light) 0,
+    var(--light) 62%,
+    color-mix(in srgb, var(--light) 0%, transparent) 100%
+  );
+}
