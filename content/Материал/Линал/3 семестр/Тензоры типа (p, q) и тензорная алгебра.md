@@ -5,7 +5,7 @@ ___
 
 ## Пространство тензоров типа (p, q)
 
-> [!definition] Определение
+> [!definition] Пространство тензоров типа (p, q)
 > $K$ — поле, $V$ — в. п. над $K$, $p,q\in\mathbb{N}_0$.
 > $$
 > \mathcal{T}^p_qV\overset{\text{def}}{=}\underbrace{V\otimes\dots\otimes V}_{p\text{ штук}}\otimes\underbrace{V^*\otimes\dots\otimes V^*}_{q\text{ штук}}=V^{\otimes p}\otimes(V^*)^{\otimes q}
@@ -88,7 +88,7 @@ ___
 
 ## Тензоры типа (p, q) в координатах
 
-> [!definition] Определение
+> [!definition] Тензоры типа (p, q) в координатах
 > Набор $e_{i_1}\otimes\dots\otimes e_{i_p}\otimes e^{j_1}\otimes\dots\otimes e^{j_q}$, где $i_1,\dots,i_p,j_1,\dots,j_q\in\{1,\dots,n\}$, назовём
 > $$
 > \underbrace{e\otimes\dots\otimes e}_{p}\otimes\underbrace{e^*\otimes\dots\otimes e^*}_{q}=e^{\otimes p}\otimes(e^*)^{\otimes q}
@@ -126,7 +126,7 @@ ___
 
 ## Преобразование координат тензоров типа (p, q)
 
-> [!definition] Определение
+> [!definition] Преобразование координат тензоров типа (p, q)
 > $e,\tilde e\in OB(V)$. Обозначения: $(e_i)^{\tilde k}$ — $k$-я координата вектора $e_i$ в базисе $\tilde e$, $(e_{\tilde l})^j$ — $j$-я координата вектора $\tilde e_l$ в базисе $e$. Тогда
 > $$
 > e_i=\sum_{k=1}^n(e_i)^{\tilde k}\,\tilde e_k,\qquad e^j=\sum_{l=1}^n(e_{\tilde l})^j\,\tilde e^l
@@ -153,7 +153,7 @@ ___
 
 ## Тензорная алгебра
 
-> [!definition] Определение
+> [!definition] Тензорная алгебра
 > $K$ — поле, $V$ — в. п. над $K$.
 > $$
 > \mathcal{T}(V)\overset{\text{def}}{=}\bigoplus_{k=0}^\infty\mathcal{T}^kV\overset{\text{def}}{=}\{(T_0,T_1,T_2,\dots,T_N,0,0,\dots)\mid N\in\mathbb{N}_0,\ T_0\in\mathcal{T}^0V,\ T_1\in\mathcal{T}^1V,\dots,T_N\in\mathcal{T}^NV\}

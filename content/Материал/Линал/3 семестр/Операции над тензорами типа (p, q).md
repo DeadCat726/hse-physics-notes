@@ -5,7 +5,7 @@ ___
 
 ## Тензоры с пропусками индексов. Тензорное произведение в координатах
 
-> [!definition] Определение
+> [!definition] Тензоры с пропусками индексов. Тензорное произведение в координатах
 > $K$ — поле, $V$ — в. п. над $K$, $T\in\mathcal{T}^p_qV$, $T'\in\mathcal{T}^{p'}_{q'}V$:
 > $$
 > T\otimes T'\in V^{\otimes p}\otimes(V^*)^{\otimes q}\otimes V^{\otimes p'}\otimes(V^*)^{\otimes q'}
@@ -40,7 +40,7 @@ ___
 
 ## Кронекерово произведение матриц
 
-> [!definition] Определение
+> [!definition] Кронекерово произведение матриц
 > $a\in\mathrm{Mat}(p,n,K)$, $a'\in\mathrm{Mat}(p',n',K)$; **кронекерово произведение матриц** $a\otimes a'\in\mathrm{Mat}(pp',nn',K)$:
 > $$
 > (a\otimes a')^{i,i'}_{j,j'}\overset{\text{def}}{=}a^i_j\cdot a'^{\,i'}_{\,j'},\qquad i\in\{1,\dots,p\},\ j\in\{1,\dots,n\},\ i'\in\{1,\dots,p'\},\ j'\in\{1,\dots,n'\}
@@ -55,7 +55,7 @@ ___
 
 ## Тензорное произведение полилинейных форм
 
-> [!definition] Определение
+> [!definition] Тензорное произведение полилинейных форм
 > $K$ — поле, $V$ — в. п. над $K$, $\omega\in\mathcal{T}_kV=\mathrm{Multi}_kV$, $\omega'\in\mathcal{T}_{k'}V=\mathrm{Multi}_{k'}V$:
 > $$
 > \omega\otimes\omega'\in\mathcal{T}_{k+k'}V=\mathrm{Multi}_{k+k'}V
@@ -89,7 +89,7 @@ ___
 
 ## Перестановка компонент тензоров
 
-> [!definition] Определение
+> [!definition] Перестановка компонент тензоров
 > $K$ — поле, $V$ — в. п. над $K$, $k\in\mathbb{N}_0$, $u\in S_k$.
 > $$
 > \begin{gathered}
@@ -147,7 +147,7 @@ ___
 
 ## Свёртка
 
-> [!definition] Определение
+> [!definition] Свёртка
 > $K$ — поле, $V$ — в. п. над $K$, $p,q\in\mathbb{N}$, $b\in\{1,\dots,p\}$, $d\in\{1,\dots,q\}$. **Свёртка по $b$-й и $d$-й позициям** (задаётся по теореме об универсальности):
 > $$
 > \mathrm{tr}^b_d\overset{\text{def}}{=}\begin{pmatrix}\mathcal{T}^p_qV&\longrightarrow&\mathcal{T}^{p-1}_{q-1}V\\v_1\otimes\dots\otimes v_p\otimes\lambda_1\otimes\dots\otimes\lambda_q&\longmapsto&\lambda_d(v_b)\cdot v_1\otimes\dots\otimes v_{b-1}\otimes v_{b+1}\otimes\dots\otimes v_p\otimes\lambda_1\otimes\dots\otimes\lambda_{d-1}\otimes\lambda_{d+1}\otimes\dots\otimes\lambda_q\end{pmatrix}
@@ -263,7 +263,7 @@ ___
 
 ## Опускание индекса
 
-> [!definition] Определение
+> [!definition] Опускание индекса
 > $K$ — поле, $V$ — в. п. над $K$, $\sigma\in\mathrm{Bi}(V)$, $p,q\in\mathbb{N}_0$, $b\in\{1,\dots,p\}$. **Опускание индекса с $b$-й позиции:**
 > $$
 > \begin{gathered}
@@ -278,7 +278,7 @@ ___
 
 ## Подъём индекса
 
-> [!definition] Определение
+> [!definition] Подъём индекса
 > $K$ — поле, $V$ — в. п. над $K$, $\sigma\in\mathrm{Bi}(V)$, $\sigma$ невырождена, $p,q\in\mathbb{N}_0$, $d\in\{1,\dots,q\}$. **Подъём индекса с $d$-й позиции:**
 > $$
 > \begin{gathered}
