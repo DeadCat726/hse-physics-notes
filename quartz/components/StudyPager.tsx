@@ -114,7 +114,17 @@ export const StudyPager: QuartzComponent = ({ fileData, allFiles }) => {
       aria-label={(side === "prev" ? "Назад: " : "Дальше: ") + titles.get(target)}
     >
       {side === "prev" && <RockArrow side="prev" />}
+      {side === "prev" && (
+        <span class="study-pager-plain" aria-hidden="true">
+          ←
+        </span>
+      )}
       <span class="study-pager-title">{labels.get(target)}</span>
+      {side === "next" && (
+        <span class="study-pager-plain" aria-hidden="true">
+          →
+        </span>
+      )}
       {side === "next" && <RockArrow side="next" />}
     </a>
   )

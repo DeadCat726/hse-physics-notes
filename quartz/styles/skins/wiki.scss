@@ -180,6 +180,17 @@
     display: none;
   }
 
+  // ---------- previous / next: plain arrows, no cave painting ----------
+
+  .study-pager .study-pager-arrow {
+    display: none;
+  }
+
+  .study-pager .study-pager-plain {
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+
   // ---------- page contents: no stone man ----------
 
   .toc-stone-man {
