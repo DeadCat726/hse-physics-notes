@@ -25,4 +25,14 @@ const server = createServer((request, response) => {
   }
   return serve(request, response, { public: directory, cleanUrls: true, directoryListing: false })
 })
-server.listen(port, "127.0.0.1", () => console.log("http://127.0.0.1:" + port + "/"))
+// HOST=0.0.0.0 opens the preview to other devices in the same network (a phone on the same Wi-Fi).
+const host = process.env.HOST || "127.0.0.1"
+server.listen(port, host, async () => {
+  console.log("http://127.0.0.1:" + port + "/")
+  if (host === "127.0.0.1") return
+  const { networkInterfaces } = await import("node:os")
+  for (const list of Object.values(networkInterfaces()))
+    for (const net of list ?? [])
+      if (net.family === "IPv4" && !net.internal)
+        console.log("С телефона в той же сети: http://" + net.address + ":" + port + "/")
+})
