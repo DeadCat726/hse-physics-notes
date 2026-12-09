@@ -408,8 +408,9 @@ function openTrainer(
             const n = pickedHere()
             tick.checked = n > 0
             tick.indeterminate = n > 0 && n < page.cards.length
+            // Whole paragraph picked or left out: its progress; part of it: how many cards are picked.
             count.textContent =
-              n === page.cards.length
+              n === 0 || n === page.cards.length
                 ? `${pc.known}/${page.cards.length}`
                 : `${n} из ${page.cards.length}`
             for (const [cardTick, card] of cardTicks) cardTick.checked = isPicked(pick, page, card)
@@ -417,18 +418,22 @@ function openTrainer(
           item.append(row, cardList)
           list.append(item)
         }
-        const toggleAll = el("button", "fc-link", "Выбрать все / снять все")
-        toggleAll.type = "button"
-        toggleAll.addEventListener("click", () => {
-          const all = deck.pages.reduce((n, p) => n + p.cards.length, 0)
-          const on = pickedCards().length < all
+        // Two plain buttons: tick everything, or clear everything and tick only what is needed.
+        const setAll = (on: boolean) => {
           pick.offCards.clear()
           pick.offPages = new Set(on ? [] : deck.pages.map((p) => p.slug))
           syncPicked()
-        })
+        }
+        const allOn = el("button", "fc-pick-all", "Выбрать все")
+        const allOff = el("button", "fc-pick-all", "Снять все")
+        allOn.type = allOff.type = "button"
+        allOn.addEventListener("click", () => setAll(true))
+        allOff.addEventListener("click", () => setAll(false))
+        const allButtons = el("div", "fc-pick-alls")
+        allButtons.append(allOn, allOff)
         syncPicked()
         const listHead = el("div", "fc-pages-head")
-        listHead.append(el("h3", "fc-heading", "По параграфам"), toggleAll)
+        listHead.append(el("h3", "fc-heading", "По параграфам"), allButtons)
         box.append(listHead, list, runPicked)
 
         const reset = el("button", "fc-reset", "Сбросить прогресс")

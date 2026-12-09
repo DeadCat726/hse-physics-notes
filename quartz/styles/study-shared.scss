@@ -1577,3 +1577,35 @@ body[data-slug^="курс-"] .sidebar .toc {
     width: 100%;
   }
 }
+
+// «Выбрать все» / «Снять все» over the paragraph list.
+.fc-pages-head .fc-pick-alls {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.fc-dialog .fc-pick-all {
+  font-size: 0.82rem;
+  padding: 0.25rem 0.65rem;
+
+  &:hover {
+    border-color: var(--secondary);
+    color: var(--secondary);
+  }
+}
+
+@media all and ($mobile) {
+  .fc-pages-head {
+    flex-wrap: wrap;
+
+    .fc-heading {
+      flex-basis: 100%;
+    }
+
+    .fc-pick-alls {
+      justify-content: flex-start;
+    }
+  }
+}
