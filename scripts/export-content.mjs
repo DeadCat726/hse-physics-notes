@@ -25,7 +25,7 @@ const sourceIframe =
   /^<iframe src="https:\/\/[a-z0-9.-]+\.chatgpt\.site\/"[^>\n]*\btitle="Газ в сосуде"[^>\n]*><\/iframe>[ \t]*$/m
 const unpublishedImage = "*Иллюстрация пока недоступна в открытой версии.*"
 const excludedNames = /^(?:\.|AGENTS\.md$|CLAUDE\.md$|Claude outputs$|Инструкция$|_to_delete$)/i
-const raster = /\.(?:png|jpe?g)$/i
+const raster = /\.(?:png|jpe?g|gif)$/i
 const privateText =
   /(?:file:\/\/|obsidian:\/\/|\/(?:Users|home)\/|[A-Z]:\\(?:Users|Documents)\\|\bATLAS\b|https:\/\/chatgpt\.com\/share\/|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-proj-|github_pat_|ghp_)[a-z0-9_-]{12,}|[\w.+-]+@[\w.-]+\.[a-z]{2,})/i
 
