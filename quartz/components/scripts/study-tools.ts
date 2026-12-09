@@ -13,6 +13,13 @@ type Scope = { label: string; cards: (Card & { page: DeckPage })[] }
 const SELF_CHECK_KEY = "hse-physics:self-check"
 const pickKey = (course: string) => "hse-physics:cards-pick:" + course
 const progressKey = (course: string) => "hse-physics:cards:" + course
+/** The order of a round: «shuffle» (default) or «order» (paragraph by paragraph). */
+const ORDER_KEY = "hse-physics:cards-order"
+const SHUFFLE_ICON =
+  '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>'
+const ORDER_ICON =
+  '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11"/><path d="M4 12h11"/><path d="M4 18h7"/><path d="M19 8v12"/><path d="m16 17 3 3 3-3"/></svg>'
+
 /** An unfinished round of a deck: the cards still to go, so it can go on later. */
 const roundKey = (course: string) => "hse-physics:cards-round:" + course
 type Round = {
@@ -448,6 +455,17 @@ function openTrainer(
         let done = 0
         let remembered = 0
         let again = new Set<string>()
+        // Paragraph order of the deck, for «по порядку».
+        const place = new Map(
+          deck.pages.flatMap((page) => page.cards).map((card, i) => [card.id, i] as const),
+        )
+        const shuffled = () => load(ORDER_KEY) !== "order"
+        function arrange(cards: typeof scope.cards) {
+          if (!shuffled()) return [...cards].sort((a, b) => place.get(a.id)! - place.get(b.id)!)
+          return shuffle(cards).sort(
+            (a, b) => order(statusOf(progress[a.id])) - order(statusOf(progress[b.id])),
+          )
+        }
         // The counter: which card of the round this is. A forgotten card adds one more step.
         let shown = resume?.shown ?? 0
         // Answers of this visit, newest last: «Назад» undoes them one by one.
@@ -468,9 +486,7 @@ function openTrainer(
           remembered = resume.remembered
           again = new Set(resume.again)
         } else {
-          queue = shuffle(scope.cards).sort(
-            (a, b) => order(statusOf(progress[a.id])) - order(statusOf(progress[b.id])),
-          )
+          queue = arrange(scope.cards)
           total = queue.length
         }
 
@@ -493,7 +509,14 @@ function openTrainer(
           const view = el("div", "fc-card")
           const meta = el("div", "fc-meta")
           meta.append(el("span", undefined, card.page.title))
-          meta.append(el("span", "fc-muted fc-count", `${shown + 1} / ${shown + 1 + queue.length}`))
+          // The first pass counts up to the round's size; forgotten cards come after it.
+          meta.append(
+            el(
+              "span",
+              "fc-muted fc-count",
+              shown < total ? `${shown + 1} / ${total}` : `повтор · осталось ${queue.length + 1}`,
+            ),
+          )
           const front = el("div", "fc-front")
           front.innerHTML = withRoot(card.front)
           // A small papyrus: the front is the rolled-up scroll, the definition unrolls below it.
@@ -510,6 +533,41 @@ function openTrainer(
           back.append(link)
 
           const actions = el("div", "fc-actions")
+          // Shuffle or paragraph order, like in a music player; the cards still to come follow it.
+          const orderButton = el("button", "fc-order")
+          orderButton.type = "button"
+          const syncOrder = () => {
+            const on = shuffled()
+            orderButton.innerHTML = on ? SHUFFLE_ICON : ORDER_ICON
+            orderButton.title = on
+              ? "Вперемешку (нажми — по порядку)"
+              : "По порядку (нажми — вперемешку)"
+            orderButton.setAttribute(
+              "aria-label",
+              on ? "Порядок: вперемешку" : "Порядок: по параграфам",
+            )
+            orderButton.setAttribute("aria-pressed", String(on))
+          }
+          syncOrder()
+          orderButton.addEventListener("click", () => {
+            save(ORDER_KEY, shuffled() ? "order" : null)
+            syncOrder()
+            // Re-order only the first pass still ahead; forgotten cards stay at the end.
+            const ahead = Math.max(0, total - shown - 1)
+            queue = [...arrange(queue.slice(0, ahead)), ...queue.slice(ahead)]
+            save(
+              roundKey(course),
+              JSON.stringify({
+                label: scope.label,
+                queue: [card.id, ...queue.map((c) => c.id)],
+                total,
+                done,
+                remembered,
+                again: [...again],
+                shown,
+              } satisfies Round),
+            )
+          })
           const backButton = el("button", "fc-prev", "‹ Назад")
           backButton.type = "button"
           backButton.title = "Предыдущая карточка"
@@ -525,7 +583,7 @@ function openTrainer(
           const yes = el("button", "fc-yes", "Помню")
           no.type = yes.type = "button"
           no.hidden = yes.hidden = true
-          actions.append(flip, no, yes, backButton)
+          actions.append(flip, no, yes, orderButton, backButton)
 
           const showAnswer = () => {
             papyrus.classList.add("is-open")

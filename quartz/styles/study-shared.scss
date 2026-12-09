@@ -1529,8 +1529,30 @@ body[data-slug^="курс-"] .sidebar .toc {
   }
 }
 
-.fc-actions .fc-prev {
+// Order switch (shuffle / paragraph order) on the right, then «Назад» a little apart from it.
+.fc-actions .fc-order {
   margin-left: auto;
+}
+
+.fc-actions .fc-prev {
+  margin-left: 1.4rem;
+}
+
+.fc-dialog .fc-order {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem 0.5rem;
+  border-color: transparent;
+  color: var(--gray);
+
+  &[aria-pressed="true"] {
+    color: var(--secondary);
+  }
+
+  &:hover {
+    border-color: var(--lightgray);
+    color: var(--secondary);
+  }
 }
 
 // The narrow study panel: label and count on one line, the bar under them.
