@@ -44,7 +44,8 @@ function readProgress(course: string): Progress {
   }
 }
 
-const statusOf = (entry?: Entry): Status => (!entry ? "new" : entry.box >= 2 ? "known" : "learning")
+// «Помню» once makes a card known (green); «Не помню» puts it back to «повторить» (orange).
+const statusOf = (entry?: Entry): Status => (!entry ? "new" : entry.box >= 1 ? "known" : "learning")
 
 /** Path from the current page to the site root, e.g. `../../../`. */
 function rootPath() {
@@ -464,13 +465,43 @@ function openTrainer(
           no.hidden = yes.hidden = true
           actions.append(flip, no, yes)
 
-          const reveal = () => {
-            open = true
+          const showAnswer = () => {
             papyrus.classList.add("is-open")
             unroll.removeAttribute("aria-hidden")
             flip.hidden = true
             no.hidden = yes.hidden = false
             yes.focus()
+          }
+          const reveal = () => {
+            if (open) return
+            open = true
+            const flipCard =
+              document.documentElement.dataset.skin !== "babylon" &&
+              !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+              typeof papyrus.animate === "function"
+            if (!flipCard) return showAnswer()
+            // «Вики»: the card turns over from the bottom up; on the way back it grows smoothly
+            // to the height of the answer. The front stays visible until the card is edge-on.
+            const from = papyrus.offsetHeight
+            papyrus
+              .animate(
+                [
+                  { transform: "perspective(1400px) rotateX(0deg)" },
+                  { transform: "perspective(1400px) rotateX(90deg)" },
+                ],
+                { duration: 170, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+              )
+              .finished.then(() => {
+                showAnswer()
+                const to = papyrus.offsetHeight
+                papyrus.animate(
+                  [
+                    { transform: "perspective(1400px) rotateX(-90deg)", height: from + "px" },
+                    { transform: "perspective(1400px) rotateX(0deg)", height: to + "px" },
+                  ],
+                  { duration: 380, easing: "cubic-bezier(0.2, 0.7, 0.25, 1)" },
+                )
+              })
           }
           const answer = (ok: boolean) => {
             const store = readProgress(course)
@@ -485,7 +516,8 @@ function openTrainer(
               if (!again.has(card.id)) remembered++
             } else {
               again.add(card.id)
-              queue.splice(Math.min(3, queue.length), 0, card)
+              // A forgotten card comes back after all the others, not in a small loop.
+              queue.push(card)
             }
             show()
           }
