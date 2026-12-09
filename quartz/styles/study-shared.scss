@@ -1372,7 +1372,7 @@ body[data-slug^="курс-"] .sidebar .toc {
 
 // ---------- exam date: our own calendar (the browser's one ignores the site's theme) ----------
 
-:root .exam-date-picker {
+:root .exam-form .exam-date-picker {
   position: relative;
 
   .exam-date-button {
@@ -1410,19 +1410,17 @@ body[data-slug^="курс-"] .sidebar .toc {
     color: currentColor;
   }
 
+  // Opens inside the exams frame, under the date, and pushes the rest down.
   .exam-calendar {
-    position: absolute;
-    z-index: 60;
-    top: calc(100% + 4px);
-    left: 0;
-    width: max(100%, 15.5rem);
+    position: static;
+    width: 100%;
     box-sizing: border-box;
-    padding: 0.5rem;
+    margin-top: 0.4rem;
+    padding: 0.45rem 0.35rem;
     color: var(--stone-ink);
     background: var(--chip-face);
     border: 1px solid var(--chip-rim);
-    border-radius: 8px;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+    border-radius: 6px;
 
     &[hidden] {
       display: none;
