@@ -283,7 +283,7 @@ const ROCK_ART = `<svg class="rock-art" viewBox="0 0 320 200" role="img" aria-la
 </svg>`
 
 function examWidget(box: HTMLElement) {
-  if (box.querySelector(".exam-form")) return
+  if (box.querySelector(".exam-form, .exam-add")) return
   const key = "hse-physics:exams:" + (box.dataset.page ?? "")
   const options = (box.dataset.options ?? "").split("|").filter(Boolean)
   type Exam = { name: string; date: string }
@@ -296,15 +296,21 @@ function examWidget(box: HTMLElement) {
   }
   const list = document.createElement("ul")
   list.className = "exam-list"
+  const addButton = document.createElement("button")
+  addButton.type = "button"
+  addButton.className = "exam-add"
+  addButton.textContent = "Добавить"
+  addButton.addEventListener("click", () => openDialog())
   const render = () => {
     const exams = read().sort((a, b) => a.date.localeCompare(b.date))
     list.replaceChildren()
+    // No exams yet: the form itself sits in the panel. Afterwards only «Добавить» stays,
+    // and the form opens in a window.
+    list.hidden = !exams.length
+    addButton.hidden = !exams.length
     if (!exams.length) {
-      const empty = document.createElement("li")
-      empty.className = "exam-empty"
-      empty.textContent = "Добавь экзамены — здесь будет обратный отсчёт."
-      list.append(empty)
-    }
+      if (form.parentElement !== box) box.append(form)
+    } else if (form.parentElement === box) form.remove()
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     for (const exam of exams) {
@@ -354,6 +360,54 @@ function examWidget(box: HTMLElement) {
   const error = document.createElement("p")
   error.className = "exam-error"
   form.append(select, date, add, error)
+
+  // The window with the form, over the blurred page (like the cards).
+  let closeDialog: (() => void) | null = null
+  const openDialog = () => {
+    const overlay = document.createElement("div")
+    overlay.className = "fc-overlay exam-overlay"
+    const dialog = document.createElement("div")
+    dialog.className = "fc-dialog exam-dialog"
+    dialog.setAttribute("role", "dialog")
+    dialog.setAttribute("aria-modal", "true")
+    dialog.setAttribute("aria-label", "Добавить экзамен")
+    const top = document.createElement("div")
+    top.className = "fc-top"
+    const title = document.createElement("span")
+    title.className = "fc-course"
+    title.textContent = "Добавить экзамен"
+    const x = document.createElement("button")
+    x.type = "button"
+    x.className = "fc-close"
+    x.textContent = "×"
+    x.setAttribute("aria-label", "Закрыть")
+    top.append(title, x)
+    dialog.append(top, form)
+    overlay.append(dialog)
+    document.body.append(overlay)
+    document.body.classList.add("fc-open")
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDialog?.()
+    }
+    closeDialog = () => {
+      document.removeEventListener("keydown", onKey)
+      form.remove()
+      overlay.remove()
+      document.body.classList.remove("fc-open")
+      closeDialog = null
+      error.textContent = ""
+      render()
+      addButton.focus()
+    }
+    x.addEventListener("click", () => closeDialog?.())
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeDialog?.()
+    })
+    document.addEventListener("keydown", onKey)
+    window.addCleanup?.(() => closeDialog?.())
+    date.focus()
+  }
+
   form.addEventListener("submit", (event) => {
     event.preventDefault()
     if (!date.value) {
@@ -363,10 +417,11 @@ function examWidget(box: HTMLElement) {
     error.textContent = ""
     store(key, JSON.stringify([...read(), { name: select.value, date: date.value }]))
     date.value = ""
-    render()
+    if (closeDialog) closeDialog()
+    else render()
   })
   date.addEventListener("input", () => (error.textContent = ""))
-  box.append(list, form)
+  box.append(list, addButton)
   render()
 }
 
@@ -422,9 +477,8 @@ function setupTocMarker() {
     ) {
       const id = decodeURIComponent(window.location.hash.slice(1))
       const target = headings.find((heading) => heading.id === id)
-      active = target && target.getBoundingClientRect().top >= 0
-        ? target
-        : headings[headings.length - 1]
+      active =
+        target && target.getBoundingClientRect().top >= 0 ? target : headings[headings.length - 1]
     }
     markActiveLink(byId.get(active.id)!)
   }
@@ -447,7 +501,8 @@ function setupTocMarker() {
     frame = requestAnimationFrame(update)
   }
   const onTocClick = (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return
     if (!(event.target instanceof Element)) return
     const link = event.target.closest("a")
     if (!link || !headings.some((heading) => byId.get(heading.id) === link)) return

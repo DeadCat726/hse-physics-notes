@@ -168,7 +168,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node
 }
 
-function openTrainer(firstCourse: string, pageSlug: string, startWith: "page" | "course") {
+function openTrainer(
+  firstCourse: string,
+  pageSlug: string,
+  startWith: "page" | "course" | "choose",
+) {
   const overlay = el("div", "fc-overlay")
   const dialog = el("div", "fc-dialog")
   dialog.setAttribute("role", "dialog")
@@ -508,12 +512,54 @@ function openTrainer(firstCourse: string, pageSlug: string, startWith: "page" | 
       } else menu()
     })
   }
-  run(firstCourse, startWith)
+  /** Course page: first pick the kind of cards, then the paragraphs inside it. */
+  const choose = (course: string) => {
+    dialog.replaceChildren(header("Карточки"), el("p", "fc-muted", "Загружаю колоды…"))
+    setKeys(null)
+    const other = siblingDeck(course)
+    Promise.all([fetchDeck(course), fetchDeck(other)]).then(([first, second]) => {
+      const decks = [first, second].filter((d): d is Deck => d !== null)
+      if (decks.length < 2) return run(course, "course")
+      const box = el("div", "fc-choose")
+      for (const deck of decks.sort((a) => (a.kind === "theorem" ? 1 : -1))) {
+        const cards = deck.pages.flatMap((p) => p.cards)
+        const c = counts(cards, readProgress(deck.course))
+        const option = el("button", "fc-choice")
+        option.type = "button"
+        option.append(
+          el(
+            "span",
+            "fc-choice-name",
+            deck.kind === "theorem" ? "Формулировки теорем" : "Определения",
+          ),
+          el("span", "fc-muted", `${c.known} из ${cards.length} знаю`),
+          progressBar(c),
+        )
+        option.addEventListener("click", () => run(deck.course, "course"))
+        box.append(option)
+      }
+      dialog.replaceChildren(header(`Карточки · ${decks[0].title}`), box)
+      box.querySelector<HTMLButtonElement>("button")?.focus()
+    })
+  }
+
+  if (startWith === "choose") choose(firstCourse)
+  else run(firstCourse, startWith)
 }
 
 // ---------- toolbar ----------
 
 function refreshToolbars() {
+  // Course pages: a progress line per deck inside the discipline's tablet.
+  for (const out of document.querySelectorAll<HTMLElement>(".course-deck-progress[data-deck]")) {
+    const key = out.dataset.deck!
+    fetchDeck(key).then((data) => {
+      if (!data) return
+      const all = data.pages.flatMap((p) => p.cards)
+      const c = counts(all, readProgress(key))
+      out.replaceChildren(progressBar(c), document.createTextNode(` ${c.known} из ${all.length}`))
+    })
+  }
   for (const bar of document.querySelectorAll<HTMLElement>(".study-tools")) {
     const course = bar.dataset.course
     const out = bar.querySelector<HTMLElement>(".study-tools-progress")
@@ -610,19 +656,12 @@ function setupStudyTools() {
       window.addCleanup?.(() => check.removeEventListener("click", toggle))
     }
   }
-  // Course pages: one deck per discipline, with its progress.
+  // Course pages: one tablet per discipline; definitions and theorem statements inside it.
   for (const deck of document.querySelectorAll<HTMLButtonElement>(".course-deck[data-course]")) {
     const course = deck.dataset.course!
-    const open = () => openTrainer(course, "", "course")
+    const open = () => openTrainer(course, "", deck.dataset.theorems ? "choose" : "course")
     deck.addEventListener("click", open)
     window.addCleanup?.(() => deck.removeEventListener("click", open))
-    const out = deck.querySelector<HTMLElement>(".course-deck-progress")
-    fetchDeck(course).then((data) => {
-      if (!data || !out) return
-      const all = data.pages.flatMap((p) => p.cards)
-      const c = counts(all, readProgress(course))
-      out.replaceChildren(progressBar(c), document.createTextNode(` ${c.known} из ${all.length}`))
-    })
   }
   applySelfCheck(load(SELF_CHECK_KEY) === "1")
   refreshToolbars()

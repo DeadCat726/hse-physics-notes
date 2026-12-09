@@ -1454,7 +1454,8 @@ article .study-tiles {
 }
 
 .fc-dialog .fc-flip,
-.exam-form button {
+.exam-form button,
+.exam-widget .exam-add {
   background: var(--paper-button);
   color: var(--paper-button-ink);
   border: 1px solid var(--paper-button-edge);
@@ -2796,9 +2797,68 @@ body[data-slug^="курс-"] article hr {
   opacity: 0.72;
 }
 
-.course-deck-group {
+// One tablet per discipline: a line with progress for definitions and for theorem statements.
+.course-deck .course-deck-row {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.05rem;
+  margin-top: 0.2rem;
+}
+
+// Course page: choose definitions or theorem statements before the paragraphs.
+.fc-choose {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.3rem;
+
+  .fc-dialog & .fc-choice {
+    display: grid;
+    gap: 0.35rem;
+    text-align: left;
+    padding: 0.8rem 1rem;
+    border-radius: 8px;
+
+    &:hover {
+      border-color: var(--secondary);
+    }
+  }
+
+  .fc-choice-name {
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+
+  .fc-bar {
+    width: 100%;
+  }
+}
+
+// Exams: the form in the panel while the list is empty, then «Добавить» opens it in a window.
+.exam-widget .exam-add {
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.35rem 0.6rem;
+}
+
+.exam-widget [hidden] {
+  display: none !important;
+}
+
+.fc-dialog.exam-dialog {
+  width: min(22rem, 100%);
+  height: auto;
+  margin: auto;
+  font-family: var(--headerFont);
+
+  .exam-form {
+    margin-top: 0.8rem;
+  }
+
+  @media all and ($mobile) {
+    max-height: none;
+    border-radius: 10px;
+    width: calc(100% - 2rem);
+  }
 }
 
 // Part of a paragraph picked: a dash instead of a tick.

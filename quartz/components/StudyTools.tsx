@@ -71,28 +71,31 @@ const CourseTools: QuartzComponent = ({ fileData, allFiles }) => {
         <h3>Карточки</h3>
         {list.map(({ name, key, total, theorems }) =>
           key && total ? (
-            <div class="course-deck-group">
-              <button type="button" class="course-deck" data-course={key}>
-                <span class="course-deck-name">{name}</span>
+            <button
+              type="button"
+              class="course-deck"
+              data-course={key}
+              data-theorems={theorems > 0 ? theoremDeckKey(key) : undefined}
+            >
+              <span class="course-deck-name">{name}</span>
+              <span class="course-deck-row">
                 <span class="course-deck-count">
                   {plural(total, "определение", "определения", "определений")}
                 </span>
-                <span class="study-tools-progress course-deck-progress"></span>
-              </button>
+                <span class="study-tools-progress course-deck-progress" data-deck={key}></span>
+              </span>
               {theorems > 0 && (
-                <button
-                  type="button"
-                  class="course-deck course-deck-theorems"
-                  data-course={theoremDeckKey(key)}
-                >
-                  <span class="course-deck-name">{name}</span>
+                <span class="course-deck-row">
                   <span class="course-deck-count">
                     {plural(theorems, "формулировка", "формулировки", "формулировок")} теорем
                   </span>
-                  <span class="study-tools-progress course-deck-progress"></span>
-                </button>
+                  <span
+                    class="study-tools-progress course-deck-progress"
+                    data-deck={theoremDeckKey(key)}
+                  ></span>
+                </span>
               )}
-            </div>
+            </button>
           ) : (
             <div class="course-deck is-empty">
               <span class="course-deck-name">{name}</span>
