@@ -1502,3 +1502,56 @@ body[data-slug^="курс-"] .sidebar .toc {
     }
   }
 }
+
+// Paragraph pages: a labelled progress line for definitions and one for theorem statements.
+.study-tools .study-tools-progress {
+  .study-tools-progress-label {
+    flex: none;
+    min-width: 6.6rem;
+    font-size: 0.8rem;
+  }
+
+  .fc-bar {
+    flex: 1 1 auto;
+    min-width: 3rem;
+  }
+}
+
+// Cards: «‹ Назад» to the previous card, quiet, on the left of the buttons.
+.fc-dialog .fc-prev {
+  border-color: transparent;
+  color: var(--gray);
+  padding-inline: 0.5rem;
+
+  &:hover {
+    color: var(--secondary);
+    border-color: var(--lightgray);
+  }
+}
+
+.fc-actions .fc-prev {
+  margin-left: auto;
+}
+
+// The narrow study panel: label and count on one line, the bar under them.
+.study-panel .study-tools .study-tools-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+
+  .study-tools-progress-label {
+    min-width: 0;
+  }
+
+  .study-tools-progress-count {
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .fc-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+}

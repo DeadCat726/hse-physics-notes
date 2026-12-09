@@ -206,7 +206,22 @@ export const StudyTools: QuartzComponent = (props) => {
           Все формулировки курса <span class="study-tools-count">{theorems}</span>
         </button>
       )}
-      {total > 0 && <span class="study-tools-progress" aria-live="polite"></span>}
+      {total > 0 && config && (
+        <span
+          class="study-tools-progress"
+          data-deck={config.key}
+          data-label="Определения"
+          aria-live="polite"
+        ></span>
+      )}
+      {theorems > 0 && config && (
+        <span
+          class="study-tools-progress"
+          data-deck={theoremDeckKey(config.key)}
+          data-label="Теоремы"
+          aria-live="polite"
+        ></span>
+      )}
       {selfCheck && (
         <button type="button" class="study-tools-check" aria-pressed="false">
           Скрыть формулировки теорем

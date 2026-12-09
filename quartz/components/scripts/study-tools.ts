@@ -22,6 +22,8 @@ type Round = {
   done: number
   remembered: number
   again: string[]
+  /** Cards already answered in this round (the counter shows the next one). */
+  shown?: number
 }
 
 function readRound(course: string): Round | null {
@@ -446,6 +448,18 @@ function openTrainer(
         let done = 0
         let remembered = 0
         let again = new Set<string>()
+        // The counter: which card of the round this is. A forgotten card adds one more step.
+        let shown = resume?.shown ?? 0
+        // Answers of this visit, newest last: «Назад» undoes them one by one.
+        type Step = {
+          card: (typeof scope.cards)[number]
+          entry?: Entry
+          queue: typeof scope.cards
+          done: number
+          remembered: number
+          again: Set<string>
+        }
+        const history: Step[] = []
         if (resume) {
           const byId = new Map(scope.cards.map((card) => [card.id, card]))
           queue = resume.queue.flatMap((id) => byId.get(id) ?? [])
@@ -460,8 +474,8 @@ function openTrainer(
           total = queue.length
         }
 
-        const show = () => {
-          const card = queue.shift()
+        const show = (given?: (typeof scope.cards)[number]) => {
+          const card = given ?? queue.shift()
           if (!card) return finish()
           // Kept after every card: closing the window or following a link loses nothing.
           save(
@@ -473,12 +487,13 @@ function openTrainer(
               done,
               remembered,
               again: [...again],
+              shown,
             } satisfies Round),
           )
           const view = el("div", "fc-card")
           const meta = el("div", "fc-meta")
           meta.append(el("span", undefined, card.page.title))
-          meta.append(el("span", "fc-muted", `${done + 1} / ${total}`))
+          meta.append(el("span", "fc-muted fc-count", `${shown + 1} / ${shown + 1 + queue.length}`))
           const front = el("div", "fc-front")
           front.innerHTML = withRoot(card.front)
           // A small papyrus: the front is the rolled-up scroll, the definition unrolls below it.
@@ -495,6 +510,11 @@ function openTrainer(
           back.append(link)
 
           const actions = el("div", "fc-actions")
+          const backButton = el("button", "fc-prev", "‹ Назад")
+          backButton.type = "button"
+          backButton.title = "Предыдущая карточка"
+          backButton.hidden = history.length === 0
+          backButton.addEventListener("click", stepBack)
           const flip = el(
             "button",
             "fc-flip",
@@ -505,7 +525,7 @@ function openTrainer(
           const yes = el("button", "fc-yes", "Помню")
           no.type = yes.type = "button"
           no.hidden = yes.hidden = true
-          actions.append(flip, no, yes)
+          actions.append(flip, no, yes, backButton)
 
           const showAnswer = () => {
             papyrus.classList.add("is-open")
@@ -547,6 +567,15 @@ function openTrainer(
           }
           const answer = (ok: boolean) => {
             const store = readProgress(course)
+            history.push({
+              card,
+              entry: store[card.id] ? { ...store[card.id] } : undefined,
+              queue: queue.slice(),
+              done,
+              remembered,
+              again: new Set(again),
+            })
+            shown++
             const entry = store[card.id] ?? { box: 0, seen: 0, last: 0 }
             entry.box = ok ? Math.min(entry.box + 1, 3) : 0
             entry.seen++
@@ -573,6 +602,10 @@ function openTrainer(
               reveal()
             } else if (open && e.key === "1") answer(false)
             else if (open && e.key === "2") answer(true)
+            else if (e.key === "Backspace" && history.length) {
+              e.preventDefault()
+              stepBack()
+            }
           })
 
           unroll.append(back)
@@ -580,6 +613,22 @@ function openTrainer(
           view.append(meta, papyrus, actions)
           dialog.replaceChildren(header(`Карточки · ${scope.label}`), view)
           flip.focus()
+        }
+
+        /** Back to the previous card, closed, with its answer undone. */
+        function stepBack() {
+          const step = history.pop()
+          if (!step) return
+          const store = readProgress(course)
+          if (step.entry) store[step.card.id] = step.entry
+          else delete store[step.card.id]
+          save(progressKey(course), JSON.stringify(store))
+          queue = step.queue
+          done = step.done
+          remembered = step.remembered
+          again = step.again
+          shown--
+          show(step.card)
         }
 
         const finish = () => {
@@ -592,7 +641,15 @@ function openTrainer(
           const back = el("button", "fc-primary", "К списку колод")
           back.type = "button"
           back.addEventListener("click", menu)
-          box.append(back)
+          const buttons = el("div", "fc-scopes")
+          if (history.length) {
+            const last = el("button", "fc-prev", "‹ Назад к последней карточке")
+            last.type = "button"
+            last.addEventListener("click", stepBack)
+            buttons.append(last)
+          }
+          buttons.append(back)
+          box.append(buttons)
           dialog.replaceChildren(header(`Карточки · ${scope.label}`), box)
           setKeys(null)
           back.focus()
@@ -687,20 +744,25 @@ function refreshToolbars() {
       out.replaceChildren(progressBar(c), document.createTextNode(` ${c.known} из ${all.length}`))
     })
   }
+  // Paragraph pages: one progress line per deck (definitions, theorem statements).
   for (const bar of document.querySelectorAll<HTMLElement>(".study-tools")) {
-    const course = bar.dataset.course
-    const out = bar.querySelector<HTMLElement>(".study-tools-progress")
-    if (!course || !out) continue
     const only = pagesOf(bar)
-    fetchDeck(course).then((raw) => {
-      const deck = narrow(raw, only)
-      if (!deck) return
-      const progress = readProgress(course)
-      const all = deck.pages.flatMap((p) => p.cards)
-      const c = counts(all, progress)
-      out.replaceChildren(progressBar(c), document.createTextNode(` ${c.known} из ${all.length}`))
-      out.title = `Знаю ${c.known} · повторить ${c.learning} · новых ${c.new}`
-    })
+    for (const out of bar.querySelectorAll<HTMLElement>(".study-tools-progress[data-deck]")) {
+      const key = out.dataset.deck!
+      fetchDeck(key).then((raw) => {
+        const deck = narrow(raw, only)
+        if (!deck) return
+        const all = deck.pages.flatMap((p) => p.cards)
+        const c = counts(all, readProgress(key))
+        const label = out.dataset.label
+        out.replaceChildren(
+          ...(label ? [el("span", "study-tools-progress-label", label)] : []),
+          progressBar(c),
+          el("span", "study-tools-progress-count", `${c.known} из ${all.length}`),
+        )
+        out.title = `Знаю ${c.known} · повторить ${c.learning} · новых ${c.new}`
+      })
+    }
   }
 }
 
