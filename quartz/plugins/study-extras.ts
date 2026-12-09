@@ -524,6 +524,9 @@ export function nestProofs(tree: Root) {
           theorem.properties.className = [...classesOf(theorem), "has-proof"]
         // Keep Obsidian's wrappers so anchors and included content follow their blocks.
         const group = children.splice(theoremIndex + 1, i - theoremIndex) as ElementContent[]
+        // Marked so that styles without scrolls («Вики») can put them back after the theorem.
+        for (const part of group)
+          if (isElement(part)) part.properties.className = [...classesOf(part), "nested-in-scroll"]
         content.children.push(...group)
         i = theoremIndex
         continue

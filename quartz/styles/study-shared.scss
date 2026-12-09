@@ -1,0 +1,1367 @@
+// Общие правила для всех стилей: то, без чего не работают функции сайта (панель занятия,
+// карточки, выбор параграфов, листание, строка пути, страницы курсов, экзамены).
+// Внешний вид каждого стиля — в skins/<стиль>.scss.
+@use "./variables.scss" as *;
+
+// Values the shared rules expect; each style may redefine them.
+:root {
+  --tb-theorem: #9a4a2e;
+  --tb-definition: #2d5b85;
+  --tb-known: #4f7d4a;
+  --tb-learning: #c08a2a;
+  --stone-ink: var(--darkgray);
+  --stone-mute: var(--gray);
+  --chip-face: var(--light);
+  --chip-rim: var(--lightgray);
+  --ochre: var(--secondary);
+}
+
+:root[saved-theme="dark"] {
+  --tb-theorem: #e3a07d;
+  --tb-definition: #8fb6e0;
+  --tb-known: #8fc189;
+  --tb-learning: #e0b45a;
+}
+
+// One title per page: the note's own H1 replaces the file-name title.
+.center:has(article .note-heading) .article-title {
+  display: none;
+}
+
+article .note-heading {
+  font-family: var(--headerFont);
+  font-size: clamp(1.7rem, 3.6vw, 2.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0.2rem 0 0.9rem;
+}
+
+article .note-eyebrow {
+  margin: 0;
+  font-family: var(--headerFont);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gray);
+
+  em {
+    font-style: normal;
+  }
+}
+
+// A folded callout kept the borders of what it hides (the thin line under proofs).
+.callout.is-collapsed > .callout-content {
+  visibility: hidden;
+}
+
+// Self-check: statements folded, their labels hint that there is something to recall.
+body.self-check
+  .callout.is-statement[data-callout="theorem"].is-collapsed
+  > .callout-title
+  .callout-title-inner::after {
+  content: " · вспомни";
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--gray);
+}
+
+// ---------- study toolbar ----------
+
+.study-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+  margin: 0.2rem 0 1.4rem;
+  font-family: var(--headerFont);
+  font-size: 0.88rem;
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    color: var(--darkgray);
+    background: transparent;
+    border: 1px solid var(--lightgray);
+    border-radius: 999px;
+    padding: 0.28rem 0.8rem;
+
+    &:hover {
+      border-color: var(--secondary);
+      color: var(--secondary);
+    }
+  }
+
+  .study-tools-count {
+    color: var(--gray);
+    margin-inline-start: 0.2rem;
+  }
+
+  .study-tools-check[aria-pressed="true"] {
+    background: var(--secondary);
+    border-color: var(--secondary);
+    color: var(--light);
+  }
+
+  .study-tools-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--gray);
+
+    .fc-bar {
+      width: 5.5rem;
+    }
+  }
+}
+
+.fc-bar {
+  display: inline-flex;
+  height: 0.4rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--lightgray);
+  vertical-align: middle;
+
+  .fc-bar-known {
+    background: var(--tb-known);
+  }
+  .fc-bar-learning {
+    background: var(--tb-learning);
+  }
+  .fc-bar-new {
+    background: transparent;
+  }
+}
+
+// ---------- flashcard trainer ----------
+
+body.fc-open {
+  overflow: hidden;
+}
+
+.fc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--dark) 22%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.fc-dialog {
+  width: min(42rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--light);
+  color: var(--darkgray);
+  border: 1px solid var(--lightgray);
+  border-radius: 10px;
+  padding: 1.1rem 1.4rem 1.4rem;
+
+  @media all and ($mobile) {
+    max-height: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  button {
+    font-family: var(--headerFont);
+    font-size: 0.95rem;
+    cursor: pointer;
+    border-radius: 6px;
+    padding: 0.45rem 1rem;
+    border: 1px solid var(--lightgray);
+    background: transparent;
+    color: var(--darkgray);
+  }
+
+  .fc-primary {
+    background: var(--secondary);
+    border-color: var(--secondary);
+    color: var(--light);
+  }
+  .fc-yes {
+    border-color: var(--tb-known);
+    color: var(--tb-known);
+  }
+  .fc-no {
+    border-color: var(--tb-learning);
+    color: var(--tb-learning);
+  }
+}
+
+.fc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--headerFont);
+  margin-bottom: 0.8rem;
+
+  .fc-course {
+    font-weight: 600;
+  }
+
+  .fc-close {
+    border: 0 !important;
+    font-size: 1.4rem !important;
+    line-height: 1;
+    padding: 0 0.3rem !important;
+  }
+}
+
+.fc-muted {
+  color: var(--gray);
+  font-family: var(--headerFont);
+  font-size: 0.85rem;
+}
+
+.fc-menu {
+  .fc-bar {
+    width: 100%;
+    height: 0.55rem;
+  }
+
+  .fc-summary {
+    font-family: var(--headerFont);
+    margin: 0.5rem 0 1rem;
+  }
+
+  .fc-heading {
+    font-size: 0.95rem;
+    margin: 1.4rem 0 0.4rem;
+  }
+}
+
+.fc-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fc-pages {
+  padding-inline-start: 0;
+  list-style: none;
+  margin: 0;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem 3rem;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.3rem 0;
+    border-top: 1px solid var(--lightgray);
+  }
+
+  .fc-link {
+    border: 0 !important;
+    padding: 0 !important;
+    text-align: left;
+    font-size: 0.9rem !important;
+    color: var(--darkgray) !important;
+
+    &:hover {
+      color: var(--secondary) !important;
+    }
+  }
+
+  .fc-bar {
+    width: 100%;
+  }
+}
+
+.fc-reset {
+  margin-top: 1.2rem;
+  border: 0 !important;
+  padding: 0 !important;
+  color: var(--gray) !important;
+  font-size: 0.8rem !important;
+}
+
+.fc-card {
+  .fc-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-family: var(--headerFont);
+    font-size: 0.85rem;
+    color: var(--gray);
+  }
+
+  .fc-front {
+    font-family: var(--headerFont);
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 1.4rem 0 1.2rem;
+    color: var(--dark);
+  }
+
+  .fc-back {
+    border-left: 2px solid var(--tb-definition);
+    padding-left: 1rem;
+    margin-bottom: 1.2rem;
+    font-size: 1.02rem;
+    line-height: 1.6;
+
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    img {
+      max-width: 100%;
+    }
+  }
+
+  .fc-source {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-family: var(--headerFont);
+    font-size: 0.85rem;
+  }
+
+  .fc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+.fc-front .fc-part {
+  color: var(--gray);
+  font-weight: 400;
+  font-size: 0.8em;
+}
+
+// ---------- paragraph picker in the trainer ----------
+
+.fc-pages-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.4rem;
+
+  .fc-heading {
+    margin: 0 0 0.4rem;
+  }
+
+  .fc-link {
+    border: 0 !important;
+    padding: 0 !important;
+    font-size: 0.8rem !important;
+    color: var(--gray) !important;
+  }
+}
+
+.fc-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--headerFont);
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  input {
+    accent-color: var(--secondary);
+    flex: none;
+  }
+}
+
+.fc-pages + .fc-primary {
+  margin-top: 0.9rem;
+}
+
+.fc-dialog button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+// ---------- previous / next ----------
+
+.study-pager a {
+  position: fixed;
+  bottom: 1.1rem;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: min(19rem, 38vw);
+  padding: 0.5rem 0.9rem;
+  font-family: var(--headerFont);
+  font-size: 0.85rem;
+  color: var(--darkgray);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--light) 88%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--lightgray);
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(40, 28, 16, 0.08);
+
+  &:hover {
+    color: var(--secondary);
+    border-color: var(--secondary);
+  }
+
+  .study-pager-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .study-pager-arrow {
+    flex: none;
+  }
+
+  &.study-pager-prev {
+    left: 1.1rem;
+  }
+
+  &.study-pager-next {
+    right: 1.1rem;
+  }
+
+  @media all and ($mobile) {
+    bottom: 0.8rem;
+    padding: 0.6rem 0.85rem;
+
+    .study-pager-title {
+      display: none;
+    }
+  }
+}
+
+// Room at the end of the page so the buttons never cover the last lines.
+.page-footer {
+  padding-bottom: 4rem;
+}
+
+// Obsidian's list bullets and fold arrows have no place on a tablet.
+article .study-tiles .study-tile :is(.list-bullet, .list-collapse-indicator) {
+  display: none;
+}
+
+// ===================== Правки 3 =====================
+
+// Nothing may widen the page sideways (the trainer and the fixed buttons used to).
+html,
+body {
+  overflow-x: clip;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// ---------- trainer: fits the screen, blurred page behind ----------
+
+.fc-overlay {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+body.fc-open > :not(.fc-overlay) {
+  filter: blur(6px);
+  transition: filter 0.15s ease;
+}
+
+.fc-dialog {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  margin: auto;
+}
+
+.fc-pages li,
+.fc-pick,
+.fc-pick span {
+  min-width: 0;
+}
+
+.fc-pick span {
+  overflow-wrap: anywhere;
+}
+
+.fc-card .fc-back {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// ---------- sticky path line ----------
+
+.page > #quartz-body > .sidebar {
+  @media all and not ($mobile) {
+    padding-top: 1.6rem;
+  }
+}
+
+.page > #quartz-body .page-header {
+  @media all and not ($mobile) {
+    margin-top: 0.3rem;
+  }
+}
+
+#quartz-body > .center > .study-breadcrumbs {
+  position: sticky;
+  top: var(--top-bar-h, 0px);
+  z-index: 20;
+  margin: 0 -0.6rem -0.9rem;
+  padding: 1.5rem 0.6rem 1.6rem;
+  // Text scrolling up fades out under the line.
+  background: linear-gradient(
+    to bottom,
+    var(--light) 0,
+    var(--light) 58%,
+    color-mix(in srgb, var(--light) 0%, transparent) 100%
+  );
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+
+  @media all and ($mobile) {
+    padding-top: 0.5rem;
+    font-size: 0.82rem;
+  }
+}
+
+// ---------- phone: sticky top bar with title, search, theme, cards ----------
+
+.page > #quartz-body > .sidebar.left {
+  @media all and ($mobile) {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    padding: 0.55rem 0 0.45rem;
+    background: var(--light);
+    border-bottom: 1px solid var(--lightgray);
+  }
+}
+
+.study-rail-cards {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--darkgray);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--secondary);
+    background: var(--highlight);
+  }
+}
+
+// ---------- desktop: study panel in the right column ----------
+
+.sidebar.right .study-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem 0.95rem 1rem;
+  border: 1px solid var(--lightgray);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--lightgray) 22%, transparent);
+
+  h3 {
+    margin: 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gray);
+  }
+
+  .study-tools {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+
+    button {
+      text-align: left;
+      border-radius: 6px;
+    }
+
+    .study-tools-progress .fc-bar {
+      width: 100%;
+    }
+  }
+}
+
+// ---------- ticket progress: three clay dots in a small frame ----------
+
+.ticket-progress {
+  margin: 0 0 0 auto;
+
+  .tp-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.12rem 0.45rem 0.12rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--stone-mute) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--stone-mute) 12%, transparent);
+  }
+
+  .tp-label {
+    font-family: var(--headerFont);
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--stone-mute);
+    margin-inline-end: 0.15rem;
+  }
+
+  .tp-dot {
+    width: 0.8rem;
+    height: 0.8rem;
+    padding: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 1.5px solid var(--dot);
+    background: color-mix(in srgb, var(--dot) 18%, transparent);
+    transition: transform 0.08s ease;
+
+    &:hover {
+      transform: scale(1.15);
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--dot);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--dot) 30%, transparent);
+    }
+  }
+
+  .tp-red {
+    --dot: #b5533c;
+  }
+  .tp-yellow {
+    --dot: #c9962e;
+  }
+  .tp-green {
+    --dot: #6f8f45;
+  }
+}
+
+// ---------- path line: fades earlier, thin rule under it ----------
+
+#quartz-body > .center > .study-breadcrumbs {
+  padding-bottom: 2.4rem;
+  margin-bottom: -1.6rem;
+  background: linear-gradient(
+    to bottom,
+    var(--light) 0,
+    var(--light) 66%,
+    color-mix(in srgb, var(--light) 0%, transparent) 100%
+  );
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0.6rem;
+    right: 0.6rem;
+    top: calc(1.5rem + 1.55em);
+    height: 1px;
+    background: var(--lightgray);
+    pointer-events: none;
+  }
+
+  @media all and ($mobile) {
+    &::after {
+      top: calc(0.5rem + 1.55em);
+    }
+  }
+}
+
+// ---------- top of the page a little lower ----------
+
+.page > #quartz-body > .sidebar {
+  @media all and not ($mobile) {
+    padding-top: 2.3rem;
+  }
+}
+
+#quartz-body > .center {
+  @media all and not ($mobile) {
+    padding-top: 0.7rem;
+  }
+}
+
+// ---------- left column: page contents instead of the course tree ----------
+
+.page > #quartz-body > .sidebar.left .toc {
+  @media all and ($mobile) {
+    display: none;
+  }
+}
+
+// The cards button sits in the top bar only on phones; on desktop the study panel has it.
+.study-rail-cards {
+  @media all and not ($mobile) {
+    display: none;
+  }
+}
+
+// ---------- trainer: roomier, checkboxes inside ----------
+
+.fc-dialog {
+  padding: 1.3rem 1.9rem 1.7rem;
+
+  @media all and ($mobile) {
+    padding: 1rem 1.1rem 1.4rem;
+  }
+}
+
+.fc-pick input[type="checkbox"] {
+  margin: 0;
+  transform: none;
+  flex: none;
+}
+
+// ---------- headings land below the sticky path line ----------
+
+article :is(h1, h2, h3, h4, h5, h6),
+article .callout {
+  scroll-margin-top: 7.5rem;
+}
+
+// ---------- path line: level with the side columns, fades earlier ----------
+
+#quartz-body > .center {
+  @media all and not ($mobile) {
+    padding-top: 0;
+  }
+}
+
+#quartz-body > .center > .study-breadcrumbs {
+  @media all and not ($mobile) {
+    padding-top: 2.3rem;
+
+    &::after {
+      top: calc(2.3rem + 1.55em);
+    }
+  }
+  padding-bottom: 3.2rem;
+  margin-bottom: -2.4rem;
+  background: linear-gradient(
+    to bottom,
+    var(--light) 0,
+    var(--light) 70%,
+    color-mix(in srgb, var(--light) 0%, transparent) 100%
+  );
+}
+
+// ---------- contents and the active reading marker ----------
+
+body:not(.is-note) .sidebar .toc {
+  display: none;
+}
+
+body[data-slug="index"] .sidebar .toc,
+body[data-slug^="курс-"] .sidebar .toc {
+  display: none;
+}
+
+.toc-content.has-reading-marker {
+  padding-inline-start: 1.3rem;
+
+  a.is-here {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      inset-inline-start: -1rem;
+      translate: 0 -50%;
+      width: 0.72rem;
+      height: 0.78rem;
+      background: linear-gradient(
+        155deg,
+        color-mix(in srgb, var(--ochre) 75%, white),
+        var(--ochre) 52%,
+        color-mix(in srgb, var(--ochre) 72%, black) 59%,
+        var(--ochre)
+      );
+      clip-path: polygon(8% 2%, 100% 45%, 98% 56%, 10% 98%, 0 74%, 63% 51%, 0 25%);
+      pointer-events: none;
+    }
+  }
+}
+
+.toc a.is-here {
+  color: var(--secondary) !important;
+  font-weight: 600;
+}
+
+// ---------- course pages: decks on the right (wider), exams on the left ----------
+
+.page > #quartz-body {
+  body[data-slug^="курс-"] & {
+    @media all and ($desktop) {
+      grid-template-columns: 16rem minmax(0, 42rem) 19rem;
+    }
+  }
+}
+
+.course-decks,
+.exam-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem 0.95rem 1rem;
+  border: 1px solid var(--lightgray);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--lightgray) 22%, transparent);
+  font-family: var(--headerFont);
+  margin-bottom: 1rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gray);
+  }
+}
+
+.course-deck {
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+  font: inherit;
+  color: var(--stone-ink);
+  padding: 0.25rem 0.4rem 0.2rem;
+  cursor: pointer;
+  border-style: solid;
+  border-width: 7px 7px 9px 7px;
+  border-image: var(--stone) 12 12 16 12 fill / 7px 7px 9px 7px stretch;
+  background: none;
+  transition: transform 0.08s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &.is-empty {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .course-deck-name {
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .course-deck-count {
+    font-size: 0.78rem;
+    color: var(--stone-mute);
+  }
+
+  .course-deck-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--stone-mute);
+
+    .fc-bar {
+      flex: 1;
+    }
+  }
+}
+
+.exam-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.4rem;
+    font-size: 0.88rem;
+    padding: 0.3rem 0.45rem;
+    background: var(--chip-face);
+    border: 1px solid var(--chip-rim);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    color: var(--stone-ink);
+  }
+
+  li.is-soon {
+    border-color: var(--tb-theorem);
+  }
+
+  .exam-name {
+    font-weight: 600;
+  }
+
+  .exam-date {
+    grid-column: 1;
+    font-size: 0.78rem;
+    color: var(--stone-mute);
+  }
+
+  .exam-remove {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    border: 0;
+    background: none;
+    color: var(--stone-mute);
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+
+  .exam-empty {
+    display: block;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gray);
+    font-size: 0.8rem;
+  }
+}
+
+.exam-form {
+  display: grid;
+  gap: 0.4rem;
+
+  select,
+  input[type="date"] {
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--stone-ink);
+    background: var(--chip-face);
+    border: 1px solid var(--chip-rim);
+    border-radius: 4px;
+    padding: 0.3rem 0.4rem;
+    color-scheme: light dark;
+  }
+
+  button {
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .exam-error {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--tb-theorem);
+
+    &:empty {
+      display: none;
+    }
+  }
+}
+
+// ===================== Правки 6 =====================
+
+// ---------- wider page: columns closer to the window edges ----------
+
+.page {
+  max-width: none;
+}
+
+.page > #quartz-body {
+  @media all and ($desktop) {
+    grid-template-columns: minmax(17rem, 19rem) minmax(0, 46rem) minmax(15rem, 18rem);
+    justify-content: space-between;
+    padding-inline: 1.5rem;
+  }
+
+  body[data-slug^="курс-"] & {
+    @media all and ($desktop) {
+      grid-template-columns: minmax(17rem, 19rem) minmax(0, 44rem) minmax(18rem, 21rem);
+    }
+  }
+}
+
+// ---------- exam form fits its panel ----------
+
+.exam-widget,
+.exam-form {
+  min-width: 0;
+
+  > *,
+  select,
+  input,
+  button {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+// Path line: the fade ends above the page title, so the title is never dimmed at rest.
+#quartz-body > .center > .study-breadcrumbs {
+  padding-bottom: 1.6rem;
+  margin-bottom: -0.4rem;
+  background: linear-gradient(
+    to bottom,
+    var(--light) 0,
+    var(--light) 62%,
+    color-mix(in srgb, var(--light) 0%, transparent) 100%
+  );
+}
+
+// ---------- trainer: definitions / theorem statements, single-card picker ----------
+
+.fc-modes {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0 0 0.9rem;
+  border-bottom: 1px solid var(--lightgray);
+
+  &[hidden] {
+    display: none;
+  }
+
+  .fc-dialog & .fc-mode {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 0.35rem 0.7rem;
+    margin-bottom: -1px;
+    color: var(--gray);
+
+    &[aria-selected="true"] {
+      color: var(--darkgray);
+      border-bottom-color: var(--secondary);
+      cursor: default;
+    }
+
+    &:hover:not([aria-selected="true"]) {
+      color: var(--secondary);
+    }
+  }
+}
+
+.fc-pages > li {
+  display: block;
+  padding: 0;
+}
+
+.fc-page-row {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) 5rem 3.6rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+
+  .fc-bar {
+    width: 100%;
+  }
+
+  > .fc-muted {
+    text-align: right;
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+
+  @media all and ($mobile) {
+    grid-template-columns: 1.4rem minmax(0, 1fr) 3.6rem;
+
+    .fc-bar {
+      display: none;
+    }
+  }
+}
+
+.fc-dialog .fc-expand {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gray);
+
+  &::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+  }
+
+  &[aria-expanded="true"]::before {
+    transform: rotate(45deg);
+  }
+
+  &:hover {
+    color: var(--secondary);
+  }
+}
+
+.fc-pages .fc-cards {
+  list-style: none;
+  margin: 0 0 0.5rem 1.9rem;
+  padding: 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  li {
+    display: block;
+    padding: 0.18rem 0;
+    border: 0;
+  }
+
+  .fc-pick-card {
+    align-items: flex-start;
+    font-size: 0.85rem;
+    line-height: 1.35;
+
+    input {
+      margin-top: 0.15rem;
+    }
+  }
+
+  .fc-of,
+  .fc-part {
+    color: var(--gray);
+    font-size: 0.9em;
+  }
+
+  .fc-of::before {
+    content: " — ";
+  }
+}
+
+// «следствие к теореме …»: a separate quiet line under the corollary's name.
+.fc-front .fc-of {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.62em;
+  font-weight: 400;
+  opacity: 0.72;
+}
+
+// One tablet per discipline: a line with progress for definitions and for theorem statements.
+.course-deck .course-deck-row {
+  display: grid;
+  gap: 0.05rem;
+  margin-top: 0.2rem;
+}
+
+// Course page: choose definitions or theorem statements before the paragraphs.
+.fc-choose {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.3rem;
+
+  .fc-dialog & .fc-choice {
+    display: grid;
+    gap: 0.35rem;
+    text-align: left;
+    padding: 0.8rem 1rem;
+    border-radius: 8px;
+
+    &:hover {
+      border-color: var(--secondary);
+    }
+  }
+
+  .fc-choice-name {
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+
+  .fc-bar {
+    width: 100%;
+  }
+}
+
+// Exams: the form in the panel while the list is empty, then «Добавить» opens it in a window.
+.exam-widget .exam-add {
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.35rem 0.6rem;
+}
+
+.exam-widget [hidden] {
+  display: none !important;
+}
+
+.fc-dialog.exam-dialog {
+  width: min(22rem, 100%);
+  height: auto;
+  margin: auto;
+  font-family: var(--headerFont);
+
+  .exam-form {
+    margin-top: 0.8rem;
+  }
+
+  @media all and ($mobile) {
+    max-height: none;
+    border-radius: 10px;
+    width: calc(100% - 2rem);
+  }
+}
+
+// Part of a paragraph picked: a dash instead of a tick.
+.fc-pick input[type="checkbox"]:indeterminate {
+  border-color: var(--secondary);
+  background-color: var(--secondary);
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    top: 6px;
+    height: 2px;
+    width: auto;
+    border: 0;
+    transform: none;
+    background: var(--light);
+  }
+}
+
+// ---------- style switcher: a wallpaper button and a window with the styles ----------
+
+.skin-switch-wrap {
+  display: contents;
+}
+
+.skin-switch {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--darkgray);
+  cursor: pointer;
+  flex: none;
+
+  &:hover {
+    color: var(--secondary);
+    background: var(--highlight);
+  }
+}
+
+:root .fc-overlay .fc-dialog.skin-dialog {
+  width: min(52rem, 100%);
+
+  .skin-note {
+    margin: 0.2rem 0 1rem;
+    font-size: 0.88rem;
+  }
+}
+
+.skin-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+.fc-dialog .skin-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.6rem 0.6rem 0.85rem;
+  text-align: left;
+  border: 1px solid var(--lightgray);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--darkgray);
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+
+  &:hover {
+    border-color: var(--secondary);
+  }
+
+  &.is-active {
+    border-color: var(--secondary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--secondary) 35%, transparent);
+  }
+
+  .skin-picture {
+    display: block;
+    border-radius: 7px;
+    overflow: hidden;
+    border: 1px solid var(--lightgray);
+    aspect-ratio: 16 / 10;
+    background: var(--lightgray);
+  }
+
+  .skin-preview {
+    display: block;
+    margin: 0;
+    border-radius: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+  }
+
+  .skin-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0 0.2rem;
+  }
+
+  .skin-name {
+    font-family: var(--headerFont);
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+
+  .skin-state {
+    font-family: var(--headerFont);
+    font-size: 0.8rem;
+    color: var(--gray);
+  }
+
+  &.is-active .skin-state {
+    color: var(--secondary);
+    font-weight: 600;
+  }
+
+  .skin-about {
+    padding: 0 0.2rem;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    color: var(--gray);
+  }
+}
+
+// Pictures follow the light / dark theme.
+:root:not([saved-theme="dark"]) .skin-preview.for-dark,
+:root[saved-theme="dark"] .skin-preview.for-light {
+  display: none;
+}

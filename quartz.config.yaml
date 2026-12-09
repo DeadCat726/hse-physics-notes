@@ -5,9 +5,10 @@ configuration:
   locale: ru-RU
   baseUrl: null
   analytics: null
-  # Вариант «Учебник»: текст с засечками, заголовки без засечек, бумажная палитра.
-  # Шрифты скачиваются при сборке и раздаются с сайта (selfHosted). Если сборка
-  # не сможет их скачать, верни fontOrigin: local — тогда сработают запасные шрифты.
+  # Цвета ниже — стиль «Вики» (по умолчанию). Палитра и шрифты «Вавилонской школы» —
+  # в quartz/styles/skins/babylon.scss; шрифты PT нужны ей, поэтому скачиваются при сборке
+  # и раздаются с сайта (selfHosted). «Вики» переопределяет шрифты на системные.
+  # Если сборка не сможет скачать шрифты, верни fontOrigin: local — сработают запасные.
   fonts:
     fontOrigin: selfHosted
   theme:
@@ -19,24 +20,24 @@ configuration:
       code: PT Mono
     colors:
       lightMode:
-        light: "#f4ecdd"
-        lightgray: "#e0d4bf"
-        gray: "#857a69"
-        darkgray: "#302a22"
-        dark: "#1f1a14"
-        secondary: "#9a4a2e"
-        tertiary: "#2f6a5a"
-        highlight: "#9a4a2e14"
-        textHighlight: "#f2d58a99"
+        light: "#fbfcfd"
+        lightgray: "#dbe3eb"
+        gray: "#536476"
+        darkgray: "#263443"
+        dark: "#152638"
+        secondary: "#245b85"
+        tertiary: "#1c6a65"
+        highlight: "#245b851a"
+        textHighlight: "#f9dc8799"
       darkMode:
-        light: "#1b1915"
-        lightgray: "#3a342c"
-        gray: "#a69a88"
-        darkgray: "#e2d9c9"
-        dark: "#f3ecdf"
-        secondary: "#e3a07d"
-        tertiary: "#9cc8b4"
-        highlight: "#e3a07d1f"
+        light: "#151c26"
+        lightgray: "#334457"
+        gray: "#a5b5c7"
+        darkgray: "#d5dfeb"
+        dark: "#edf2f8"
+        secondary: "#a1ceff"
+        tertiary: "#95d6cd"
+        highlight: "#a1ceff23"
         textHighlight: "#8c682a99"
   links:
     markdownLinkResolution: shortest

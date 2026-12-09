@@ -2,6 +2,8 @@
 // and the marker for the active heading in the page contents.
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+/** The site's style (skins/*.scss): «Вики» by default. */
+const isBabylon = () => document.documentElement.dataset.skin === "babylon"
 const DESKTOP = "(min-width: 1200px)"
 
 function homeAssetsPath() {
@@ -211,13 +213,49 @@ function crumble(target: HTMLElement, tablets: HTMLElement[]) {
   }, 1050)
 }
 
+const ROMAN = ["I", "II", "III", "IV"]
+
 function setupHome() {
   const article = document.querySelector<HTMLElement>("article")
-  if (!article || article.querySelector(".home-stage")) return
-  const links = [...article.querySelectorAll<HTMLAnchorElement>("li a.internal")]
+  if (!article) return
+  const skin = isBabylon() ? "babylon" : "wiki"
+  const old = article.querySelector<HTMLElement>(".home-stage")
+  if (old?.dataset.skin === skin) return
+  old?.remove()
+  const links = [
+    ...article.querySelectorAll<HTMLAnchorElement>(":scope > :not(.home-stage) li a.internal"),
+  ]
   if (links.length < 4) return
   const stage = document.createElement("div")
   stage.className = "home-stage"
+  stage.dataset.skin = skin
+  if (skin === "wiki") {
+    // «Вики»: the word in the site's colours and four plain buttons the size of the tablets.
+    const title = document.createElement("h1")
+    title.className = "home-title"
+    title.textContent = "Физика"
+    const row = document.createElement("nav")
+    row.className = "home-tablets"
+    row.setAttribute("aria-label", "Курсы")
+    links.slice(0, 4).forEach((link, i) => {
+      const button = document.createElement("a")
+      button.className = "home-tablet internal"
+      button.href = link.href
+      button.dataset.noPopover = "true"
+      button.setAttribute("aria-label", `${ROMAN[i]} курс`)
+      const numeral = document.createElement("span")
+      numeral.className = "home-numeral"
+      numeral.textContent = ROMAN[i]
+      const label = document.createElement("span")
+      label.className = "home-label"
+      label.textContent = "курс"
+      button.append(numeral, label)
+      row.append(button)
+    })
+    stage.append(title, row)
+    article.prepend(stage)
+    return
+  }
   // Pictures: a light and a dark version, upright tablets and, for phones, strips.
   const base = homeAssetsPath()
   const picture = (file: string, className: string, alt = "") => {
@@ -541,7 +579,7 @@ function setupScrolls() {
     let folded = scroll.classList.contains("is-collapsed")
     const watcher = new MutationObserver(() => {
       const now = scroll.classList.contains("is-collapsed")
-      if (!content || now === folded || reducedMotion()) {
+      if (!content || now === folded || reducedMotion() || !isBabylon()) {
         folded = now
         return
       }
@@ -572,6 +610,43 @@ function setupScrolls() {
   }
 }
 
+// ---------- «Вавилонская школа»: the proof rolls up inside its theorem's scroll ----------
+
+// The build puts the proof (and the remarks before it) inside the theorem's callout and marks
+// them `nested-in-scroll`. «Вики» keeps them as separate blocks after the theorem.
+const nestedBlocks = new WeakMap<HTMLElement, { blocks: Element[]; after: Element }>()
+
+function placeProofs() {
+  const nest = isBabylon()
+  for (const theorem of document.querySelectorAll<HTMLElement>("article .callout.has-proof")) {
+    const content = theorem.querySelector<HTMLElement>(":scope > .callout-content")
+    if (!content) continue
+    let saved = nestedBlocks.get(theorem)
+    if (!saved) {
+      // The theorem's outermost Obsidian wrapper: the blocks go back right after it.
+      let after: Element = theorem
+      while (
+        after.parentElement &&
+        after.parentElement.tagName === "DIV" &&
+        after.parentElement.children.length === 1 &&
+        /(^|\s)el-/.test(after.parentElement.className)
+      )
+        after = after.parentElement
+      saved = { blocks: [...content.querySelectorAll(":scope > .nested-in-scroll")], after }
+      nestedBlocks.set(theorem, saved)
+    }
+    if (!saved.blocks.length) continue
+    const inside = saved.blocks[0].parentElement === content
+    if (nest && !inside) content.append(...saved.blocks)
+    else if (!nest && inside) saved.after.after(...saved.blocks)
+  }
+}
+
+document.addEventListener("skinchange", () => {
+  placeProofs()
+  if (document.body.dataset.slug === "index") setupHome()
+})
+
 // ---------- page kinds ----------
 
 function setupPage() {
@@ -584,6 +659,7 @@ function setupPage() {
   document.body.classList.toggle("is-note", note)
   if (home) setupHome()
   if (course) setupCourse()
+  placeProofs()
   setupScrolls()
   if (note) setupTocMarker()
   else {

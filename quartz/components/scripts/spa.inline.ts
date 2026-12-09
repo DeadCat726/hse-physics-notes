@@ -3,6 +3,7 @@ import "./sidebar-state"
 import "./ticket-progress"
 import "./study-tools"
 import "./study-home"
+import "./skin-switcher"
 import { FullSlug, RelativeURL, getFullSlug, normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
 

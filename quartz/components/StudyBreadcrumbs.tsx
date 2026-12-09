@@ -68,3 +68,12 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
     </nav>
   )
 }
+
+// The site's style (see skins/*.scss): set on <html> in <head>, before the page paints, so a
+// reader of «Вавилонская школа» never sees a flash of «Вики». Default — «Вики».
+StudyBreadcrumbs.beforeDOMLoaded = `(function () {
+  var skin = null
+  try { skin = localStorage.getItem("hse-physics:skin") } catch (e) {}
+  var known = ["wiki", "babylon"]
+  document.documentElement.setAttribute("data-skin", known.indexOf(skin) >= 0 ? skin : "wiki")
+})()`
