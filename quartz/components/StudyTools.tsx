@@ -1,25 +1,57 @@
 import type { QuartzComponent } from "./types"
 import { FLASHCARD_COURSES, theoremDeckKey } from "../plugins/study-extras"
 
-const totals = new WeakMap<object, Map<string, { definitions: number; theorems: number }>>()
+type StudyFile = {
+  slug?: string
+  studyLinks?: { slug: string }[]
+  flashcardCourse?: string
+  flashcards?: unknown[]
+  theoremCards?: unknown[]
+}
 
-/** Cards per discipline: definitions and theorem statements. */
-function courseTotals(
-  allFiles: { flashcardCourse?: string; flashcards?: unknown[]; theoremCards?: unknown[] }[],
-) {
-  let perCourse = totals.get(allFiles)
-  if (!perCourse) {
-    perCourse = new Map()
-    for (const file of allFiles) {
-      if (!file.flashcardCourse) continue
-      const sum = perCourse.get(file.flashcardCourse) ?? { definitions: 0, theorems: 0 }
-      sum.definitions += file.flashcards?.length ?? 0
-      sum.theorems += file.theoremCards?.length ?? 0
-      perCourse.set(file.flashcardCourse, sum)
+const yearPages = new WeakMap<object, Map<string, Set<string>>>()
+
+/**
+ * Pages of each year (курс-N): the hubs its page links to, what those hubs link to, and one
+ * level further for hubs of hubs. Cards of a year come only from these pages.
+ */
+function pagesByYear(allFiles: StudyFile[]) {
+  let years = yearPages.get(allFiles)
+  if (years) return years
+  years = new Map()
+  const bySlug = new Map(allFiles.map((f) => [f.slug, f]))
+  for (const file of allFiles) {
+    if (!file.slug || !/^курс-\d+$/.test(file.slug)) continue
+    const pages = new Set<string>()
+    let level = (file.studyLinks ?? []).map((l) => l.slug)
+    for (let depth = 0; depth < 3 && level.length; depth++) {
+      const next: string[] = []
+      for (const slug of level) {
+        if (pages.has(slug)) continue
+        pages.add(slug)
+        for (const link of bySlug.get(slug)?.studyLinks ?? []) next.push(link.slug)
+      }
+      level = next
     }
-    totals.set(allFiles, perCourse)
+    years.set(file.slug, pages)
   }
-  return perCourse
+  yearPages.set(allFiles, years)
+  return years
+}
+
+/** Cards of one discipline in a set of pages (or everywhere): totals and the pages with cards. */
+function cardsIn(allFiles: StudyFile[], course: string, pages?: Set<string>) {
+  let definitions = 0
+  let theorems = 0
+  const withCards: string[] = []
+  for (const file of allFiles) {
+    if (file.flashcardCourse !== course || !file.slug) continue
+    if (pages && !pages.has(file.slug)) continue
+    definitions += file.flashcards?.length ?? 0
+    theorems += file.theoremCards?.length ?? 0
+    withCards.push(file.slug)
+  }
+  return { definitions, theorems, pages: withCards }
 }
 
 /** 1 определение, 3 определения, 5 определений. */
@@ -46,21 +78,22 @@ const FULL_NAMES: Record<string, string> = {
 const CourseTools: QuartzComponent = ({ fileData, allFiles }) => {
   const disciplines = new Map<
     string,
-    { name: string; key?: string; total: number; theorems: number }
+    { name: string; key?: string; total: number; theorems: number; pages: string[] }
   >()
-  const perCourse = courseTotals(allFiles)
+  const year = pagesByYear(allFiles).get(fileData.slug ?? "")
   for (const { slug } of fileData.studyLinks ?? []) {
     const hub = allFiles.find((f) => f.slug === slug)
     const folder = hub?.relativePath?.split("/")[1]
     const course = slug.split("/")[1]
     if (!folder || disciplines.has(course)) continue
     const config = FLASHCARD_COURSES[course]
-    const sum = perCourse.get(course)
+    const sum = cardsIn(allFiles, course, year)
     disciplines.set(course, {
       name: FULL_NAMES[folder] ?? folder,
       key: config?.key,
-      total: sum?.definitions ?? 0,
-      theorems: sum?.theorems ?? 0,
+      total: sum.definitions,
+      theorems: sum.theorems,
+      pages: sum.pages,
     })
   }
   if (!disciplines.size) return null
@@ -69,13 +102,14 @@ const CourseTools: QuartzComponent = ({ fileData, allFiles }) => {
     <div class="course-tools">
       <section class="course-decks">
         <h3>Карточки</h3>
-        {list.map(({ name, key, total, theorems }) =>
+        {list.map(({ name, key, total, theorems, pages }) =>
           key && total ? (
             <button
               type="button"
               class="course-deck"
               data-course={key}
               data-theorems={theorems > 0 ? theoremDeckKey(key) : undefined}
+              data-pages={JSON.stringify(pages)}
             >
               <span class="course-deck-name">{name}</span>
               <span class="course-deck-row">
@@ -123,7 +157,9 @@ export const StudyTools: QuartzComponent = (props) => {
   const course = slug.split("/")[1]
   const config = FLASHCARD_COURSES[course]
 
-  const sum = config ? courseTotals(allFiles).get(course) : undefined
+  // «Все … курса»: only the year this page belongs to (курс-N), if it is linked from one.
+  const year = [...pagesByYear(allFiles).values()].find((pages) => pages.has(slug))
+  const sum = config ? cardsIn(allFiles, course, year) : undefined
   const own = fileData.flashcards?.length ?? 0
   const total = sum?.definitions ?? 0
   const ownTheorems = fileData.theoremCards?.length ?? 0
@@ -137,6 +173,7 @@ export const StudyTools: QuartzComponent = (props) => {
       data-course={config?.key}
       data-course-title={config?.title}
       data-page={slug}
+      data-pages={year && sum ? JSON.stringify(sum.pages) : undefined}
     >
       {own > 0 && (
         <button type="button" class="study-tools-deck" data-scope="page">
