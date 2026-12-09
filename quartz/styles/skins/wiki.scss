@@ -157,7 +157,7 @@
     }
   }
 
-  .exam-form button,
+  .exam-form button[type="submit"],
   .exam-widget .exam-add {
     font-family: var(--headerFont);
     color: var(--light);

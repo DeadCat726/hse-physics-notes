@@ -311,8 +311,12 @@ body.fc-open {
       overflow-x: auto;
       overflow-y: hidden;
     }
-    img {
+    img,
+    object {
+      display: block;
       max-width: 100%;
+      height: auto;
+      margin-inline: auto;
     }
   }
 
@@ -956,7 +960,7 @@ body[data-slug^="курс-"] .sidebar .toc {
     color-scheme: light dark;
   }
 
-  button {
+  button[type="submit"] {
     font: inherit;
     font-size: 0.85rem;
     cursor: pointer;
@@ -1005,7 +1009,7 @@ body[data-slug^="курс-"] .sidebar .toc {
   > *,
   select,
   input,
-  button {
+  button[type="submit"] {
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
@@ -1364,4 +1368,137 @@ body[data-slug^="курс-"] .sidebar .toc {
 :root:not([saved-theme="dark"]) .skin-preview.for-dark,
 :root[saved-theme="dark"] .skin-preview.for-light {
   display: none;
+}
+
+// ---------- exam date: our own calendar (the browser's one ignores the site's theme) ----------
+
+:root .exam-date-picker {
+  position: relative;
+
+  .exam-date-button {
+    box-sizing: border-box;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    color: var(--stone-ink);
+    background: var(--chip-face);
+    border: 1px solid var(--chip-rim);
+    border-radius: 4px;
+    padding: 0.3rem 0.45rem;
+    box-shadow: none;
+    transform: none;
+    cursor: pointer;
+
+    &.is-empty > span:first-child {
+      color: var(--stone-mute);
+    }
+
+    &:hover,
+    &[aria-expanded="true"] {
+      border-color: var(--secondary);
+      background: var(--chip-face);
+    }
+  }
+
+  .exam-date-icon {
+    display: grid;
+    color: currentColor;
+  }
+
+  .exam-calendar {
+    position: absolute;
+    z-index: 60;
+    top: calc(100% + 4px);
+    left: 0;
+    width: max(100%, 15.5rem);
+    box-sizing: border-box;
+    padding: 0.5rem;
+    color: var(--stone-ink);
+    background: var(--chip-face);
+    border: 1px solid var(--chip-rim);
+    border-radius: 8px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .exam-calendar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.35rem;
+  }
+
+  .exam-calendar-title {
+    font-family: var(--headerFont);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .exam-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    text-align: center;
+  }
+
+  .exam-calendar-weekday {
+    font-size: 0.7rem;
+    color: var(--stone-mute);
+    padding-bottom: 0.15rem;
+  }
+
+  .exam-calendar-step,
+  .exam-calendar-day {
+    width: auto;
+    min-width: 0;
+    font: inherit;
+    font-size: 0.82rem;
+    color: inherit;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0;
+    box-shadow: none;
+    transform: none;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--highlight);
+    }
+  }
+
+  .exam-calendar-step {
+    width: 1.8rem;
+    height: 1.8rem;
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+
+  .exam-calendar-day {
+    aspect-ratio: 1;
+
+    &.is-past {
+      opacity: 0.45;
+    }
+
+    &.is-today {
+      border-color: var(--secondary);
+    }
+
+    &.is-chosen {
+      background: var(--secondary);
+      border-color: var(--secondary);
+      color: var(--light);
+      opacity: 1;
+    }
+  }
 }

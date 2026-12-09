@@ -13,6 +13,25 @@ type Scope = { label: string; cards: (Card & { page: DeckPage })[] }
 const SELF_CHECK_KEY = "hse-physics:self-check"
 const pickKey = (course: string) => "hse-physics:cards-pick:" + course
 const progressKey = (course: string) => "hse-physics:cards:" + course
+/** An unfinished round of a deck: the cards still to go, so it can go on later. */
+const roundKey = (course: string) => "hse-physics:cards-round:" + course
+type Round = {
+  label: string
+  queue: string[]
+  total: number
+  done: number
+  remembered: number
+  again: string[]
+}
+
+function readRound(course: string): Round | null {
+  try {
+    const round = JSON.parse(load(roundKey(course)) ?? "null") as Round | null
+    return round && Array.isArray(round.queue) && round.queue.length ? round : null
+  } catch {
+    return null
+  }
+}
 const memory = new Map<string, string>()
 const decks = new Map<string, Promise<Deck | null>>()
 
@@ -419,20 +438,43 @@ function openTrainer(
         setKeys(null)
       }
 
-      const session = (scope: Scope) => {
+      const session = (scope: Scope, resume?: Round) => {
         const progress = readProgress(course)
         const order = (s: Status) => (s === "known" ? 1 : 0)
-        const queue = shuffle(scope.cards).sort(
-          (a, b) => order(statusOf(progress[a.id])) - order(statusOf(progress[b.id])),
-        )
-        const total = queue.length
+        let queue: typeof scope.cards
+        let total: number
         let done = 0
         let remembered = 0
-        const again = new Set<string>()
+        let again = new Set<string>()
+        if (resume) {
+          const byId = new Map(scope.cards.map((card) => [card.id, card]))
+          queue = resume.queue.flatMap((id) => byId.get(id) ?? [])
+          total = resume.total
+          done = resume.done
+          remembered = resume.remembered
+          again = new Set(resume.again)
+        } else {
+          queue = shuffle(scope.cards).sort(
+            (a, b) => order(statusOf(progress[a.id])) - order(statusOf(progress[b.id])),
+          )
+          total = queue.length
+        }
 
         const show = () => {
           const card = queue.shift()
           if (!card) return finish()
+          // Kept after every card: closing the window or following a link loses nothing.
+          save(
+            roundKey(course),
+            JSON.stringify({
+              label: scope.label,
+              queue: [card.id, ...queue.map((c) => c.id)],
+              total,
+              done,
+              remembered,
+              again: [...again],
+            } satisfies Round),
+          )
           const view = el("div", "fc-card")
           const meta = el("div", "fc-meta")
           meta.append(el("span", undefined, card.page.title))
@@ -541,6 +583,7 @@ function openTrainer(
         }
 
         const finish = () => {
+          save(roundKey(course), null)
           const box = el("div", "fc-menu")
           box.append(
             el("p", "fc-summary", `Готово: с первого раза ${remembered} из ${total}.`),
@@ -557,10 +600,41 @@ function openTrainer(
         show()
       }
 
-      if (startWith === "page") {
-        const scopes = buildScopes(deck, pageSlug, readProgress(course))
-        session(scopes[0])
-      } else menu()
+      const start = () => {
+        if (startWith === "page") {
+          const scopes = buildScopes(deck, pageSlug, readProgress(course))
+          session(scopes[0])
+        } else menu()
+      }
+
+      // An unfinished round of this deck: go on from the card it stopped at, or start anew.
+      const round = readRound(course)
+      const all = deck.pages.flatMap((page) => page.cards.map((card) => ({ ...card, page })))
+      const ids = new Set(all.map((card) => card.id))
+      const left = round ? round.queue.filter((id) => ids.has(id)).length : 0
+      if (!round || !left) return start()
+      const box = el("div", "fc-menu fc-resume")
+      const where = el("p", "fc-summary")
+      where.append(
+        document.createTextNode("Ты остановился в подборке "),
+        el("strong", undefined, `«${round.label}»`),
+        document.createTextNode(`: пройдено ${round.done} из ${round.total}, осталось ${left}.`),
+      )
+      const goOn = el("button", "fc-primary", "Продолжить с места")
+      goOn.type = "button"
+      goOn.addEventListener("click", () => session({ label: round.label, cards: all }, round))
+      const anew = el("button", "fc-secondary", "Начать заново")
+      anew.type = "button"
+      anew.addEventListener("click", () => {
+        save(roundKey(course), null)
+        start()
+      })
+      const buttons = el("div", "fc-scopes")
+      buttons.append(goOn, anew)
+      box.append(where, buttons)
+      dialog.replaceChildren(header(`Карточки · ${deck.title}`), box)
+      setKeys(null)
+      goOn.focus()
     })
   }
   /** Course page: first pick the kind of cards, then the paragraphs inside it. */
@@ -724,6 +798,62 @@ function setupStudyTools() {
   refreshToolbars()
   measureTopBar()
 }
+
+// ---------- where the reader was on each page (for the previous / next arrows) ----------
+
+const SCROLL_KEY = "hse-physics:scroll"
+let restoreAfterPager = false
+
+function readScrolls(): Record<string, number> {
+  try {
+    return JSON.parse(load(SCROLL_KEY) ?? "{}") as Record<string, number>
+  } catch {
+    return {}
+  }
+}
+
+function rememberScroll() {
+  const slug = document.body.dataset.slug
+  if (!slug) return
+  const all = readScrolls()
+  delete all[slug]
+  all[slug] = Math.round(window.scrollY)
+  // Keep the last 300 pages.
+  const slugs = Object.keys(all)
+  for (const old of slugs.slice(0, Math.max(0, slugs.length - 300))) delete all[old]
+  save(SCROLL_KEY, JSON.stringify(all))
+}
+
+let scrollTimer = 0
+window.addEventListener(
+  "scroll",
+  () => {
+    window.clearTimeout(scrollTimer)
+    scrollTimer = window.setTimeout(rememberScroll, 200)
+  },
+  { passive: true },
+)
+
+// The arrows at the bottom open the next page where the reader left it last time.
+document.addEventListener(
+  "click",
+  (e) => {
+    const link = (e.target as Element | null)?.closest?.(".study-pager a")
+    if (!link) return
+    window.clearTimeout(scrollTimer)
+    rememberScroll()
+    restoreAfterPager = true
+  },
+  true,
+)
+
+document.addEventListener("nav", () => {
+  if (!restoreAfterPager) return
+  restoreAfterPager = false
+  const y = readScrolls()[document.body.dataset.slug ?? ""]
+  // After the page has laid out its toolbar and panels.
+  if (y) requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }))
+})
 
 document.addEventListener("nav", setupStudyTools)
 window.addEventListener("resize", measureTopBar)

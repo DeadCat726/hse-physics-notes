@@ -206,9 +206,10 @@ async function _navigate(url: URL, isBack: boolean = false) {
     restoreScroll()
   } else if (url.hash) {
     const el = document.getElementById(decodeURIComponent(url.hash.substring(1)))
-    el?.scrollIntoView()
+    // A new page opens in place at once: no smooth scroll from where the old one was.
+    el?.scrollIntoView({ behavior: "instant" })
   } else {
-    window.scrollTo({ top: 0 })
+    window.scrollTo({ top: 0, behavior: "instant" })
   }
 
   // now, patch head, re-executing scripts

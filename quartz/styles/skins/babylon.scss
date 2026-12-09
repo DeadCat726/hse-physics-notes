@@ -101,7 +101,10 @@
     }
   }
 
-  &[saved-theme="light"] article :is(img[src$=".svg"], object[type="image/svg+xml"]) {
+  // Also in the cards: the diagram's white melts into the scroll paper.
+  &[saved-theme="light"]
+    :is(article, .fc-back)
+    :is(img[src$=".svg"], object[type="image/svg+xml"]) {
     background: transparent;
     mix-blend-mode: multiply;
   }
@@ -1295,7 +1298,7 @@
   }
 
   .fc-dialog .fc-flip,
-  .exam-form button,
+  .exam-form button[type="submit"],
   .exam-widget .exam-add {
     background: var(--paper-button);
     color: var(--paper-button-ink);
@@ -1905,7 +1908,7 @@
       color-scheme: light dark;
     }
 
-    button {
+    button[type="submit"] {
       font: inherit;
       font-size: 0.85rem;
       cursor: pointer;
@@ -1972,7 +1975,7 @@
     > *,
     select,
     input,
-    button {
+    button[type="submit"] {
       box-sizing: border-box;
       width: 100%;
       max-width: 100%;

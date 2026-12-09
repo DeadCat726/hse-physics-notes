@@ -320,6 +320,168 @@ const ROCK_ART = `<svg class="rock-art" viewBox="0 0 320 200" role="img" aria-la
 <path class="rock-hand" d="M20 168c-4-12 0-20 4-14l2 8 1-18c0-5 6-5 6 0l1 14 1-18c1-5 7-5 7 0v18l2-14c1-5 7-4 6 1l-2 18 4-8c3-5 8-2 6 3l-8 20c-4 8-24 8-30-10z"/>
 </svg>`
 
+// ---------- exam date: our own small calendar, in the colours of the style and theme ----------
+
+const MONTHS = [
+  "январь",
+  "февраль",
+  "март",
+  "апрель",
+  "май",
+  "июнь",
+  "июль",
+  "август",
+  "сентябрь",
+  "октябрь",
+  "ноябрь",
+  "декабрь",
+]
+const CALENDAR_ICON =
+  '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
+
+const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+
+/** A button with the chosen date and a month grid under it. */
+function datePicker(onChange: () => void) {
+  let value = ""
+  const wrap = document.createElement("div")
+  wrap.className = "exam-date-picker"
+  const button = document.createElement("button")
+  button.type = "button"
+  button.className = "exam-date-button"
+  button.setAttribute("aria-haspopup", "dialog")
+  button.setAttribute("aria-expanded", "false")
+  const label = document.createElement("span")
+  const icon = document.createElement("span")
+  icon.className = "exam-date-icon"
+  icon.innerHTML = CALENDAR_ICON
+  button.append(label, icon)
+  const calendar = document.createElement("div")
+  calendar.className = "exam-calendar"
+  calendar.setAttribute("role", "dialog")
+  calendar.setAttribute("aria-label", "Выбор даты")
+  calendar.hidden = true
+  wrap.append(button, calendar)
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  let month = new Date(today.getFullYear(), today.getMonth(), 1)
+
+  const showLabel = () => {
+    label.textContent = value
+      ? new Date(value + "T00:00:00").toLocaleDateString("ru-RU", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })
+      : "Дата экзамена"
+    button.classList.toggle("is-empty", !value)
+    button.setAttribute(
+      "aria-label",
+      value ? "Дата экзамена: " + label.textContent : "Выбрать дату экзамена",
+    )
+  }
+
+  const draw = () => {
+    calendar.replaceChildren()
+    const head = document.createElement("div")
+    head.className = "exam-calendar-head"
+    const step = (delta: number, text: string, name: string) => {
+      const b = document.createElement("button")
+      b.type = "button"
+      b.className = "exam-calendar-step"
+      b.textContent = text
+      b.setAttribute("aria-label", name)
+      b.addEventListener("click", () => {
+        month = new Date(month.getFullYear(), month.getMonth() + delta, 1)
+        draw()
+      })
+      return b
+    }
+    const title = document.createElement("span")
+    title.className = "exam-calendar-title"
+    title.textContent = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`
+    head.append(step(-1, "‹", "Предыдущий месяц"), title, step(1, "›", "Следующий месяц"))
+    const grid = document.createElement("div")
+    grid.className = "exam-calendar-grid"
+    for (const day of ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]) {
+      const cell = document.createElement("span")
+      cell.className = "exam-calendar-weekday"
+      cell.textContent = day
+      grid.append(cell)
+    }
+    const offset = (month.getDay() + 6) % 7
+    for (let i = 0; i < offset; i++) grid.append(document.createElement("span"))
+    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+    for (let d = 1; d <= days; d++) {
+      const date = new Date(month.getFullYear(), month.getMonth(), d)
+      const iso = isoDate(date)
+      const cell = document.createElement("button")
+      cell.type = "button"
+      cell.className = "exam-calendar-day"
+      cell.textContent = String(d)
+      if (iso === isoDate(today)) cell.classList.add("is-today")
+      if (iso === value) cell.classList.add("is-chosen")
+      if (date < today) cell.classList.add("is-past")
+      cell.addEventListener("click", () => {
+        value = iso
+        showLabel()
+        close()
+        onChange()
+        button.focus()
+      })
+      grid.append(cell)
+    }
+    calendar.append(head, grid)
+  }
+
+  const onOutside = (e: Event) => {
+    if (!wrap.contains(e.target as Node)) close()
+  }
+  const open = () => {
+    if (value) {
+      const chosen = new Date(value + "T00:00:00")
+      month = new Date(chosen.getFullYear(), chosen.getMonth(), 1)
+    }
+    draw()
+    calendar.hidden = false
+    button.setAttribute("aria-expanded", "true")
+    document.addEventListener("pointerdown", onOutside, true)
+    calendar.querySelector<HTMLButtonElement>(".is-chosen, .is-today, .exam-calendar-day")?.focus()
+  }
+  const close = () => {
+    calendar.hidden = true
+    button.setAttribute("aria-expanded", "false")
+    document.removeEventListener("pointerdown", onOutside, true)
+  }
+  button.addEventListener("click", () => (calendar.hidden ? open() : close()))
+  calendar.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      // Only the calendar closes, not the window around it.
+      e.stopPropagation()
+      close()
+      button.focus()
+    }
+  })
+  showLabel()
+
+  return {
+    element: wrap,
+    get value() {
+      return value
+    },
+    reset() {
+      value = ""
+      close()
+      showLabel()
+    },
+    focus() {
+      button.focus()
+    },
+  }
+}
+
 function examWidget(box: HTMLElement) {
   if (box.querySelector(".exam-form, .exam-add")) return
   const key = "hse-physics:exams:" + (box.dataset.page ?? "")
@@ -388,16 +550,13 @@ function examWidget(box: HTMLElement) {
   const select = document.createElement("select")
   select.setAttribute("aria-label", "Дисциплина")
   for (const name of options) select.add(new Option(name, name))
-  const date = document.createElement("input")
-  date.type = "date"
-  date.required = true
-  date.setAttribute("aria-label", "Дата экзамена")
+  const date = datePicker(() => (error.textContent = ""))
   const add = document.createElement("button")
   add.type = "submit"
   add.textContent = "Добавить"
   const error = document.createElement("p")
   error.className = "exam-error"
-  form.append(select, date, add, error)
+  form.append(select, date.element, add, error)
 
   // The window with the form, over the blurred page (like the cards).
   let closeDialog: (() => void) | null = null
@@ -454,11 +613,10 @@ function examWidget(box: HTMLElement) {
     }
     error.textContent = ""
     store(key, JSON.stringify([...read(), { name: select.value, date: date.value }]))
-    date.value = ""
+    date.reset()
     if (closeDialog) closeDialog()
     else render()
   })
-  date.addEventListener("input", () => (error.textContent = ""))
   box.append(list, addButton)
   render()
 }
