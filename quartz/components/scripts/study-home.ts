@@ -621,11 +621,45 @@ function examWidget(box: HTMLElement) {
   render()
 }
 
+// Empty courses get a picture: III — friends at a campfire, IV — a galaxy. Each comes in four
+// versions (quartz/static/course-art/<name>-<style>-<theme>.webp) and follows the style and theme.
+const COURSE_ART: Record<string, { name: string; alt: string }> = {
+  "курс-3": { name: "campfire", alt: "Двое у костра под звёздным небом" },
+  "курс-4": { name: "galaxy", alt: "Спиральная галактика" },
+}
+
+function courseArtSrc(name: string) {
+  const skin = isBabylon() ? "babylon" : "wiki"
+  const theme = document.documentElement.getAttribute("saved-theme") === "dark" ? "dark" : "light"
+  return homeAssetsPath().replace(/home\/$/, "course-art/") + `${name}-${skin}-${theme}.webp`
+}
+
+function updateCourseArt() {
+  for (const img of document.querySelectorAll<HTMLImageElement>("article img.course-art")) {
+    const src = courseArtSrc(img.dataset.art!)
+    if (img.getAttribute("src") !== src) img.src = src
+  }
+}
+document.addEventListener("skinchange", updateCourseArt)
+document.addEventListener("themechange", updateCourseArt)
+
 function setupCourse() {
   const article = document.querySelector<HTMLElement>("article")
-  if (article && !article.querySelector(".study-tiles") && !article.querySelector(".rock-art")) {
-    const art = svg(ROCK_ART)
-    article.append(art)
+  const picture = COURSE_ART[document.body.dataset.slug ?? ""]
+  if (
+    article &&
+    !article.querySelector(".study-tiles") &&
+    !article.querySelector(".rock-art, .course-art")
+  ) {
+    if (picture) {
+      const img = document.createElement("img")
+      img.className = "course-art"
+      img.dataset.art = picture.name
+      img.alt = picture.alt
+      img.decoding = "async"
+      img.src = courseArtSrc(picture.name)
+      article.append(img)
+    } else article.append(svg(ROCK_ART))
   }
   const tools = document.querySelector<HTMLElement>(".course-tools")
   if (!tools) return
