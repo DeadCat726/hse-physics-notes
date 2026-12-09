@@ -95,6 +95,17 @@ function fetchDeck(course: string) {
 
 const withRoot = (html: string) => html.replaceAll("__ROOT__/", rootPath())
 
+/** A formula wider than the card shrinks to fit (down to 70%) instead of being cut off. */
+function fitFormulas(root: HTMLElement) {
+  for (const display of root.querySelectorAll<HTMLElement>(".katex-display")) {
+    display.style.fontSize = ""
+    const room = display.clientWidth
+    const need = display.scrollWidth
+    if (room > 0 && need > room + 1)
+      display.style.fontSize = Math.max(0.7, (room - 4) / need) * 100 + "%"
+  }
+}
+
 /** Only the paragraphs of one year (курс-N), when the button names them in `data-pages`. */
 function narrow(deck: Deck | null, only?: string[]): Deck | null {
   if (!deck || !only) return deck
@@ -593,6 +604,7 @@ function openTrainer(
           const showAnswer = () => {
             papyrus.classList.add("is-open")
             unroll.removeAttribute("aria-hidden")
+            fitFormulas(back)
             flip.hidden = true
             no.hidden = yes.hidden = false
             yes.focus()
