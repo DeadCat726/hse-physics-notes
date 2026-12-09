@@ -70,10 +70,17 @@ export const StudyBreadcrumbs: QuartzComponent = ({ fileData, allFiles, ctx }) =
 }
 
 // The site's style (see skins/*.scss): set on <html> in <head>, before the page paints, so a
-// reader of «Вавилонская школа» never sees a flash of «Вики». Default — «Вики».
+// reader of «Вавилонская школа» never sees a flash of «Вики». Default — «Вики» in the light theme.
 StudyBreadcrumbs.beforeDOMLoaded = `(function () {
   var skin = null
   try { skin = localStorage.getItem("hse-physics:skin") } catch (e) {}
   var known = ["wiki", "babylon"]
   document.documentElement.setAttribute("data-skin", known.indexOf(skin) >= 0 ? skin : "wiki")
+  // First visit: the light theme, whatever the system prefers. Later the reader's choice stays.
+  try {
+    if (!localStorage.getItem("theme")) {
+      localStorage.setItem("theme", "light")
+      document.documentElement.setAttribute("saved-theme", "light")
+    }
+  } catch (e) {}
 })()`
